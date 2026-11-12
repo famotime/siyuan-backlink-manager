@@ -55,6 +55,7 @@ export function createBacklinkPanelRenderBindings({
     documentGroup,
     documentLiElement,
     editorElement,
+    { skipPreviousPreviewStateCapture = false } = {},
   ) {
     const documentId = documentGroup?.documentId;
     if (documentId) {
@@ -70,6 +71,7 @@ export function createBacklinkPanelRenderBindings({
       documentGroup,
       documentLiElement,
       editorElement,
+      skipPreviousPreviewStateCapture,
       backlinkDocumentEditorMap: state.backlinkDocumentEditorMap,
       backlinkDocumentViewState: state.backlinkDocumentViewState,
       deps: {

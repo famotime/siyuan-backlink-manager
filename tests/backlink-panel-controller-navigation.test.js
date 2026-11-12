@@ -103,7 +103,6 @@ test("navigateBacklinkBreadcrumb rerenders to the smallest level that contains t
     backlinkDocumentActiveIndexMap: new Map(),
     backlinkDocumentViewState: {
       documentVisibilityLevelMap: new Map([["doc-a", "core"]]),
-      documentShowFullMap: new Map(),
       documentFoldMap: new Map(),
     },
     backlinkDocumentEditorMap: new Map([["doc-a", currentEditor]]),
@@ -214,7 +213,6 @@ test("navigateBacklinkBreadcrumb prefers the smallest level whose bodyRange keep
     backlinkDocumentActiveIndexMap: new Map(),
     backlinkDocumentViewState: {
       documentVisibilityLevelMap: new Map([["doc-a", "core"]]),
-      documentShowFullMap: new Map(),
       documentFoldMap: new Map(),
     },
     backlinkDocumentEditorMap: new Map([["doc-a", currentEditor]]),
@@ -330,7 +328,6 @@ test("navigateBacklinkBreadcrumb rerenders when the current preview can locate t
     backlinkDocumentActiveIndexMap: new Map(),
     backlinkDocumentViewState: {
       documentVisibilityLevelMap: new Map([["doc-a", "nearby"]]),
-      documentShowFullMap: new Map(),
       documentFoldMap: new Map(),
     },
     backlinkDocumentEditorMap: new Map([["doc-a", currentEditor]]),

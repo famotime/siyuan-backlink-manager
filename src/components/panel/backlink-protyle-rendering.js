@@ -108,6 +108,9 @@ export function renderBacklinkDocumentGroup({
   editorElement,
   backlinkDocumentEditorMap,
   backlinkDocumentViewState,
+  // 显式入参替代跨调用的一次性闩锁（skipNextPreviewStateCaptureBlockIdSet）：
+  // 调用方（如 bulk 批量切层）声明本次重渲染不回捕旧预览状态，避免闩锁滞留误杀后续捕获
+  skipPreviousPreviewStateCapture = false,
   deps,
 }) {
   if (
@@ -129,22 +132,15 @@ export function renderBacklinkDocumentGroup({
     getBacklinkDocumentRenderState,
     applyCreatedBacklinkProtyleState,
     addEditor,
+    getEditorByDocumentId = (documentId) =>
+      backlinkDocumentEditorMap?.get?.(documentId) ?? null,
   } = deps;
 
   updateBacklinkDocumentLiNavigation(documentLiElement, documentGroup);
 
-  const activeBacklinkBlockId = String(
-    documentGroup?.activeBacklink?.backlinkBlock?.id || "",
-  ).trim();
-  const skipNextPreviewStateCaptureBlockIdSet =
-    backlinkDocumentViewState?.skipNextPreviewStateCaptureBlockIdSet;
-  const shouldSkipPreviousPreviewStateCapture =
-    Boolean(activeBacklinkBlockId) &&
-    skipNextPreviewStateCaptureBlockIdSet instanceof Set &&
-    skipNextPreviewStateCaptureBlockIdSet.delete(activeBacklinkBlockId);
-  const existingEditor = backlinkDocumentEditorMap.get(documentGroup.documentId);
+  const existingEditor = getEditorByDocumentId(documentGroup.documentId);
   if (existingEditor) {
-    if (!shouldSkipPreviousPreviewStateCapture) {
+    if (!skipPreviousPreviewStateCapture) {
       syncBacklinkDocumentProtyleState(existingEditor);
     }
     existingEditor.destroy();
@@ -179,8 +175,8 @@ export function renderBacklinkDocumentGroup({
   });
 
   editor.protyle.notebookId = activeBacklink.backlinkBlock.box;
-  backlinkDocumentEditorMap.set(documentGroup.documentId, editor);
-  addEditor(editor);
+  // 文档维度的登记由 editorRegistry 统一写入（数组与 Map 双轨同步收敛到单一入口）
+  addEditor(editor, documentGroup.documentId);
   return editor;
 }
 
@@ -350,6 +346,11 @@ export function applyCreatedBacklinkProtyleState({
   );
   highlightElementTextByCss(documentLiElement, keywordArray);
   delayedTwiceRefresh(() => {
+    // 编辑器可能在延迟窗口内被销毁/重渲染（DOM 已 detach），
+    // 此时跳过重放，避免对游离节点做过滤与高亮
+    if (protyleContentElement.isConnected === false) {
+      return;
+    }
     if (!showFullDocument) {
       applySourceWindowFiltering();
     }

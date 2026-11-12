@@ -78,7 +78,8 @@ export function updateBacklinkTargetSection(
     i18n,
   );
 
-  const clickHandler = onTargetBlockClick || documentLiElement._onTargetBlockClick;
+  // 回调与显示配置一律经显式入参传递，不再挂 DOM expando 双真相源
+  const clickHandler = onTargetBlockClick;
   if (clickHandler) {
     const targetCards = targetSectionContainer.querySelectorAll?.(
       ".backlink-target-card",
@@ -269,12 +270,8 @@ export function updateBacklinkDocumentLiNavigation(
     return;
   }
 
-  const showReferencedTargetBlock =
-    options?.showReferencedTargetBlock ??
-    documentLiElement._showReferencedTargetBlock ??
-    false;
-  const onTargetBlockClick =
-    options?.onTargetBlockClick ?? documentLiElement._onTargetBlockClick;
+  const showReferencedTargetBlock = options?.showReferencedTargetBlock ?? false;
+  const onTargetBlockClick = options?.onTargetBlockClick ?? null;
   const i18n = options?.i18n || {};
 
   const progressElement = documentLiElement.querySelector(
@@ -368,8 +365,6 @@ export function createBacklinkDocumentListItemElement({
     "data-backlink-block-id",
     activeBacklink?.backlinkBlock?.id || "",
   );
-  documentLiElement._showReferencedTargetBlock = showReferencedTargetBlock;
-  documentLiElement._onTargetBlockClick = onTargetBlockClick;
   documentLiElement.innerHTML = buildBacklinkDocumentListItemHtml({
     documentName: documentGroup.documentName,
     docAriaText: activeBacklink?.backlinkBlock?.content,

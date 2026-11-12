@@ -122,7 +122,6 @@ test("setAllBacklinkDocumentContextVisibilityLevel falls back to renderData docu
       globalContextVisibilityLevel: "core",
       documentVisibilityLevelMap: new Map(),
       documentFoldMap: new Map(),
-      documentShowFullMap: new Map(),
     },
     backlinkDocumentGroupArray: [],
     backlinkFilterPanelRenderData: {

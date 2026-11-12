@@ -20,6 +20,7 @@ import {
   syHasChildListNode,
 } from "@/utils/html-util";
 import { isStrBlank, splitKeywordStringToArray } from "@/utils/string-util";
+import { createGenerationToken } from "@/utils/async-generation";
 import { delayedTwiceRefresh } from "@/utils/timing-util";
 import { getBatchBlockIdIndex, getBlockIsFolded } from "@/utils/api";
 import { getOpenTabActionByZoomIn } from "@/utils/siyuan-util";
@@ -102,16 +103,22 @@ import {
   createEditorRegistry,
 } from "./backlink-panel-controller-runtime.js";
 
+// 依赖的图片悬浮预览插件名：反链面板内创建 protyle 后向其重放
+// loaded-protyle-static 事件以联动悬浮预览能力（跨插件约定，集中一处便于调整）
+const IMAGE_PIN_PREVIEW_PLUGIN_NAME = "syplugin-image-pin-preview";
+
 export function createBacklinkPanelController(state) {
   let preClickOpenArea = "focus";
   let lastKnownFocusedWndElement = null;
   let detachDocumentInteractionTracking = null;
+  // 数据管线代际守卫：initBaseData / 组内刷新可并发触发，过期流程不得写入状态
+  const dataGeneration = createGenerationToken();
   const editorRegistry = createEditorRegistry(state);
   const { getEditors, addEditor, removeEditor, clearEditors } = editorRegistry;
 
   function emitLoadedProtyleStatic(protyle) {
     EnvConfig.ins.plugin.app.plugins.forEach((item) => {
-      if (item.name !== "syplugin-image-pin-preview") {
+      if (item.name !== IMAGE_PIN_PREVIEW_PLUGIN_NAME) {
         return;
       }
       item.eventBus.emit("loaded-protyle-static", {
@@ -272,8 +279,11 @@ export function createBacklinkPanelController(state) {
   }
 
   function toggleBacklinkDocument(documentLiElement) {
-    const closeStatus = documentLiElement.classList.contains("backlink-hide");
-    if (closeStatus) {
+    const documentId = documentLiElement.getAttribute("data-node-id");
+    // 以 foldMap 为折叠状态真相源读取（DOM class 仅是投影），
+    // 避免「DOM 与 Map 双向同步」协议下两处状态漂移
+    const isFolded = state.backlinkDocumentFoldMap.get(documentId) === true;
+    if (isFolded) {
       expandBacklinkDocument(documentLiElement);
     } else {
       collapseBacklinkDocument(documentLiElement);
@@ -392,7 +402,7 @@ export function createBacklinkPanelController(state) {
       });
     }
     clearEditors();
-    state.backlinkDocumentEditorMap.clear();
+    // 编辑器登记（数组 + 文档维度 Map）由 editorRegistry 统一清理
     if (state.backlinkULElement) {
       state.backlinkULElement.innerHTML = "";
     }
@@ -409,6 +419,7 @@ export function createBacklinkPanelController(state) {
     clearBacklinkProtyleList,
     updateRenderData: async () => updateRenderData(),
     envConfig: EnvConfig.ins,
+    dataGeneration,
   });
 
   const previewRenderCoordinator = createBacklinkPreviewRenderCoordinator({
@@ -430,6 +441,7 @@ export function createBacklinkPanelController(state) {
     {
       documentLiElement = null,
       editorElement = null,
+      skipPreviousPreviewStateCapture = false,
     } = {},
   ) {
     return previewRenderCoordinator.refreshBacklinkDocumentGroupById(
@@ -437,6 +449,7 @@ export function createBacklinkPanelController(state) {
       {
         documentLiElement,
         editorElement,
+        skipPreviousPreviewStateCapture,
       },
     );
   }
@@ -455,17 +468,23 @@ export function createBacklinkPanelController(state) {
       return null;
     }
 
+    const generation = dataGeneration.next();
     state.focusBlockId = focusBlockId || state.focusBlockId;
-    await loadBacklinkPanelBaseData();
+    await loadBacklinkPanelBaseData(generation);
+    if (!dataGeneration.isCurrent(generation)) {
+      return null;
+    }
     state.backlinkFilterPanelRenderData = await getBacklinkPanelRenderData(
       state.backlinkFilterPanelBaseData,
       state.queryParams,
     );
+    if (!dataGeneration.isCurrent(generation)) {
+      return null;
+    }
     if (state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
       return null;
     }
 
-    state.queryParams = state.queryParams;
     return refreshBacklinkDocumentGroupById(documentId);
   }
 
@@ -608,6 +627,9 @@ export function createBacklinkPanelController(state) {
     state,
     getBacklinkPanelRenderData,
     refreshBacklinkPreview,
+    // 渲染数据刷新成功后显式持久化筛选条件（关键词防抖、恢复默认、排序切换、初始化共用此路径）
+    onRenderDataUpdated: () => updateLastCriteria(),
+    dataGeneration,
   });
 
   async function updateRenderData() {
@@ -660,7 +682,6 @@ export function createBacklinkPanelController(state) {
         `.list-item__document-name[data-node-id="${documentGroup.documentId}"]`,
       );
       if (documentLiElement) {
-        documentLiElement._showReferencedTargetBlock = isShow;
         updateBacklinkTargetSection(
           documentLiElement,
           documentGroup.activeBacklink?.targetBlocks,
@@ -677,6 +698,11 @@ export function createBacklinkPanelController(state) {
     updateLastCriteria,
     initEvent,
     destroyEvent() {
+      // 使全部在途异步数据流程过期：销毁后任何 pending 的 initBaseData /
+      // updateRenderData / 组内刷新都不得再写入状态或重建编辑器
+      dataGeneration.invalidate();
+      // 清理关键词输入防抖计时器，避免销毁后触发 updateRenderData 重建编辑器
+      clearTimeout(state.inputChangeTimeoutId);
       detachAllDocumentGroupRefreshTracking();
       detachDocumentInteractionTracking?.();
       detachDocumentInteractionTracking = null;

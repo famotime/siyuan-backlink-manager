@@ -366,6 +366,28 @@ test("handleTargetBlockClick marks isDocument correctly for document type and in
   });
 });
 
+test("handleMouseDownCapture resets stale preClickOpenArea on non-title mousedown", () => {
+  const setPreClickCalls = [];
+  const state = {
+    backlinkULElement: { contains: () => true },
+  };
+  const openActions = createBacklinkPanelOpenActions({
+    state,
+    getBacklinkDocumentTargetRole: (target) => target.role,
+    getBacklinkDocumentWndElementFromTarget: () => null,
+    setPreClickOpenArea: (value) => setPreClickCalls.push(value),
+    getPreClickOpenArea: () => "right",
+  });
+
+  // 反链标题 mousedown：不清意图（由 li 级 mousedown 处理器负责设置打开区域）
+  openActions.handleMouseDownCapture({ button: 0, target: { role: "title" } });
+  assert.deepEqual(setPreClickCalls, []);
+
+  // 非反链标题 mousedown：复位残留的打开区域意图，关闭「mousedown 后 click 被打断」的陈旧窗口
+  openActions.handleMouseDownCapture({ button: 0, target: { role: "other" } });
+  assert.deepEqual(setPreClickCalls, ["focus"]);
+});
+
 test("navigateToOpenedDocumentBlock finds tab via window.siyuan.layout.center and calls protyle.scroll", () => {
   let switchTabCalled = false;
   let scrollBlockId = null;

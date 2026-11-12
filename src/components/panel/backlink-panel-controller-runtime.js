@@ -9,9 +9,14 @@ export function createEditorRegistry(state) {
     return state.defalutEditors;
   }
 
-  function addEditor(editor) {
+  // 编辑器统一登记：数组（宿主维度）与 Map（文档维度）都只经由本 registry 写入，
+  // 避免「三套登记簿并行、手动多点清理」的漂移风险
+  function addEditor(editor, documentId = null) {
     const editors = getEditors();
     editors.push(editor);
+    if (documentId && state.backlinkDocumentEditorMap) {
+      state.backlinkDocumentEditorMap.set(documentId, editor);
+    }
   }
 
   function removeEditor(editor) {
@@ -20,6 +25,20 @@ export function createEditorRegistry(state) {
     if (editorIndex >= 0) {
       editors.splice(editorIndex, 1);
     }
+    if (state.backlinkDocumentEditorMap) {
+      for (const [documentId, registeredEditor] of state.backlinkDocumentEditorMap.entries()) {
+        if (registeredEditor === editor) {
+          state.backlinkDocumentEditorMap.delete(documentId);
+        }
+      }
+    }
+  }
+
+  function getEditorByDocumentId(documentId) {
+    if (!documentId || !state.backlinkDocumentEditorMap) {
+      return null;
+    }
+    return state.backlinkDocumentEditorMap.get(documentId) ?? null;
   }
 
   function clearEditors() {
@@ -27,12 +46,14 @@ export function createEditorRegistry(state) {
       state.currentTab.editors = [];
     }
     state.defalutEditors = [];
+    state.backlinkDocumentEditorMap?.clear?.();
   }
 
   return {
     getEditors,
     addEditor,
     removeEditor,
+    getEditorByDocumentId,
     clearEditors,
   };
 }

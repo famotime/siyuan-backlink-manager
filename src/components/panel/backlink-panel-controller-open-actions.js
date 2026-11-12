@@ -42,6 +42,17 @@ export function createBacklinkPanelOpenActions({
       return;
     }
 
+    // 反链标题以外的 mousedown 会清掉残留的点击意图（preClickOpenArea）。
+    // 闩锁协议为「mousedown 设置 → click 消费」，若 mousedown 后 click 被打断
+    // （如拖拽），残留的 "right"/"main" 会影响下一次无关点击的打开窗格；
+    // 在任何非标题 mousedown 时先行复位即可关闭该窗口。
+    if (
+      targetRole !== "title" ||
+      !state.backlinkULElement?.contains?.(event.target)
+    ) {
+      setPreClickOpenArea("focus");
+    }
+
     updateFocusedWndCache(
       getBacklinkDocumentWndElementFromTarget(event.target, event),
     );

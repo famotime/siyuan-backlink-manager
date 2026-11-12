@@ -27,6 +27,7 @@ export function createBacklinkPreviewRenderCoordinator({
     {
       documentLiElement = null,
       editorElement = null,
+      skipPreviousPreviewStateCapture = false,
     } = {},
   ) {
     if (!documentId || !state.backlinkFilterPanelRenderData) {
@@ -59,6 +60,7 @@ export function createBacklinkPreviewRenderCoordinator({
       nextDocumentGroup,
       targetDocumentLiElement,
       targetEditorElement,
+      { skipPreviousPreviewStateCapture },
     );
     return nextDocumentGroup;
   }

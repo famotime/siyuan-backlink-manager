@@ -30,13 +30,6 @@ export function createBacklinkPanelBulkActions({
       return;
     }
 
-    if (!(state.backlinkDocumentViewState?.skipNextPreviewStateCaptureBlockIdSet instanceof Set)) {
-      state.backlinkDocumentViewState.skipNextPreviewStateCaptureBlockIdSet =
-        new Set();
-    }
-    state.backlinkDocumentViewState.skipNextPreviewStateCaptureBlockIdSet.add(
-      backlinkBlockId,
-    );
     state.backlinkProtyleItemFoldMap?.delete?.(backlinkBlockId);
     state.backlinkProtyleHeadingExpandMap?.delete?.(backlinkBlockId);
   }
@@ -69,7 +62,10 @@ export function createBacklinkPanelBulkActions({
         normalizedLevel,
         { preserveFoldState: true },
       );
-      refreshBacklinkDocumentGroupById(documentId);
+      // 折叠缓存已清空，本次重渲染不回捕旧预览状态（显式入参替代一次性闩锁）
+      refreshBacklinkDocumentGroupById(documentId, {
+        skipPreviousPreviewStateCapture: true,
+      });
     }
   }
 

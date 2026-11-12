@@ -14,7 +14,6 @@ test("setAllBacklinkDocumentContextVisibilityLevel updates all current documents
       globalContextVisibilityLevel: "core",
       documentVisibilityLevelMap: new Map(),
       documentFoldMap: new Map([["doc-a", true]]),
-      documentShowFullMap: new Map(),
     },
     backlinkDocumentGroupArray: [
       { documentId: "doc-a" },
@@ -35,8 +34,8 @@ test("setAllBacklinkDocumentContextVisibilityLevel updates all current documents
     markBacklinkDocumentVisibilityLevel(viewState, documentId, level) {
       viewState.documentVisibilityLevelMap.set(documentId, level);
     },
-    refreshBacklinkDocumentGroupById(documentId) {
-      refreshCalls.push(documentId);
+    refreshBacklinkDocumentGroupById(documentId, options) {
+      refreshCalls.push({ documentId, options });
     },
   });
 
@@ -53,7 +52,10 @@ test("setAllBacklinkDocumentContextVisibilityLevel updates all current documents
   );
   assert.equal(state.backlinkDocumentViewState.documentFoldMap.get("doc-a"), true);
   assert.equal(state.backlinkDocumentViewState.documentFoldMap.has("doc-b"), false);
-  assert.deepEqual(refreshCalls, ["doc-a", "doc-b"]);
+  assert.deepEqual(refreshCalls, [
+    { documentId: "doc-a", options: { skipPreviousPreviewStateCapture: true } },
+    { documentId: "doc-b", options: { skipPreviousPreviewStateCapture: true } },
+  ]);
 });
 
 test("setAllBacklinkDocumentContextVisibilityLevel clears cached preview expansion state before rerendering", () => {
@@ -67,7 +69,6 @@ test("setAllBacklinkDocumentContextVisibilityLevel clears cached preview expansi
       globalContextVisibilityLevel: "full",
       documentVisibilityLevelMap: new Map(),
       documentFoldMap: new Map(),
-      documentShowFullMap: new Map(),
     },
     backlinkProtyleItemFoldMap: new Map([
       ["block-a", new Set(["item-a"])],

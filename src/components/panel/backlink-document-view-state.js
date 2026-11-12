@@ -13,9 +13,7 @@ function normalizeBacklinkDocumentVisibilityLevel(level) {
 export function createBacklinkDocumentViewState() {
   return {
     globalContextVisibilityLevel: "core",
-    skipNextPreviewStateCaptureBlockIdSet: new Set(),
     documentFoldMap: new Map(),
-    documentShowFullMap: new Map(),
     documentVisibilityLevelMap: new Map(),
     documentActiveIndexMap: new Map(),
   };
@@ -62,11 +60,6 @@ export function markBacklinkDocumentVisibilityLevel(
 
   const normalizedLevel = normalizeBacklinkDocumentVisibilityLevel(level);
   state.documentVisibilityLevelMap.set(documentId, normalizedLevel);
-  if (normalizedLevel === "full") {
-    state.documentShowFullMap.set(documentId, true);
-  } else {
-    state.documentShowFullMap.delete(documentId);
-  }
   if (!preserveFoldState) {
     markBacklinkDocumentExpanded(state.documentFoldMap, documentId);
   }
@@ -104,13 +97,12 @@ export function getBacklinkDocumentRenderState(state, documentId) {
     state?.documentVisibilityLevelMap?.get(documentId) ??
       state?.globalContextVisibilityLevel,
   );
-  const showFullDocument =
-    state?.documentShowFullMap?.get(documentId) === true ||
-    contextVisibilityLevel === "full";
+  // showFullDocument 是 contextVisibilityLevel 的派生值（level === "full"），
+  // 不再维护独立的 documentShowFullMap 双真相源
   return {
     isFolded: state?.documentFoldMap?.get(documentId) === true,
     contextVisibilityLevel,
-    showFullDocument,
+    showFullDocument: contextVisibilityLevel === "full",
     activeIndex: state?.documentActiveIndexMap?.get(documentId) ?? 0,
   };
 }

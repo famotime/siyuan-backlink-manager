@@ -16,7 +16,6 @@ test("creates isolated maps for backlink document view state", () => {
 
   assert.equal(state.globalContextVisibilityLevel, "core");
   assert.ok(state.documentFoldMap instanceof Map);
-  assert.ok(state.documentShowFullMap instanceof Map);
   assert.ok(state.documentVisibilityLevelMap instanceof Map);
   assert.ok(state.documentActiveIndexMap instanceof Map);
 });
@@ -60,7 +59,7 @@ test("marking full view clears folded state for the document", () => {
 
   markBacklinkDocumentFullView(state, "doc-a");
 
-  assert.equal(state.documentShowFullMap.get("doc-a"), true);
+  assert.equal(state.documentVisibilityLevelMap.get("doc-a"), "full");
   assert.equal(state.documentFoldMap.has("doc-a"), false);
 });
 

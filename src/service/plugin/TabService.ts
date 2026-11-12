@@ -16,6 +16,10 @@ import {
 
 const BACKLINK_TAB_PREFIX = "backlink_tab_"
 
+// 已向宿主注册过的页签 type 集合：同一文档的反链页签只注册一次，
+// 重复 addTab 同名 type 会触发宿主告警/覆盖；页签销毁不会注销 type，可安全跳过
+const registeredTabTypeSet = new Set<string>();
+
 export class TabService {
 
 
@@ -60,6 +64,10 @@ export class TabService {
 
     public pluginAddTab(docId: string, focusBlockId: string) {
         let tabId = BACKLINK_TAB_PREFIX + docId;
+        if (registeredTabTypeSet.has(tabId)) {
+            return;
+        }
+        registeredTabTypeSet.add(tabId);
         let backlinkFilterPanelPageSvelte: BacklinkFilterPanelPageSvelte;
         let detachScrollCleanup: () => void;
 

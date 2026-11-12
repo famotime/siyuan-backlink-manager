@@ -138,7 +138,11 @@ test("renderBacklinkDocumentGroup preserves folded items and heading expansion a
           protyle,
         });
       },
-      addEditor: (targetEditor) => addedEditors.push(targetEditor),
+      addEditor: (targetEditor, documentId) => {
+        addedEditors.push(targetEditor);
+        // 镜像生产接线：editorRegistry.addEditor 同时登记数组与文档维度 Map
+        backlinkDocumentEditorMap.set(documentId, targetEditor);
+      },
     },
   });
 
@@ -167,7 +171,7 @@ test("renderBacklinkDocumentGroup preserves folded items and heading expansion a
   assert.deepEqual(addedEditors, [editor]);
 });
 
-test("renderBacklinkDocumentGroup skips previous preview state capture when the next rerender requests a clean context reset", () => {
+test("renderBacklinkDocumentGroup skips previous preview state capture when the rerender explicitly requests a clean context reset", () => {
   const backlinkDocumentFoldMap = new Map();
   const backlinkProtyleItemFoldMap = new Map();
   const backlinkProtyleHeadingExpandMap = new Map();
@@ -181,9 +185,7 @@ test("renderBacklinkDocumentGroup skips previous preview state capture when the 
     },
   };
   const backlinkDocumentEditorMap = new Map([["doc-a", existingEditor]]);
-  const backlinkDocumentViewState = {
-    skipNextPreviewStateCaptureBlockIdSet: new Set(["block-a"]),
-  };
+  const backlinkDocumentViewState = {};
   let syncCallCount = 0;
   let applySnapshot = null;
 
@@ -201,6 +203,7 @@ test("renderBacklinkDocumentGroup skips previous preview state capture when the 
     editorElement: { innerHTML: "stale" },
     backlinkDocumentEditorMap,
     backlinkDocumentViewState,
+    skipPreviousPreviewStateCapture: true,
     deps: {
       updateBacklinkDocumentLiNavigation: () => {},
       syncBacklinkDocumentProtyleState: () => {
@@ -248,8 +251,55 @@ test("renderBacklinkDocumentGroup skips previous preview state capture when the 
     headingExpanded: undefined,
     documentFolded: undefined,
   });
-  assert.equal(backlinkDocumentViewState.skipNextPreviewStateCaptureBlockIdSet.has("block-a"), false);
   assert.equal(addedEditors.length, 1);
+});
+
+test("renderBacklinkDocumentGroup captures previous preview state by default", () => {
+  const removedEditors = [];
+  const syncCallTargets = [];
+  const existingEditor = {
+    id: "editor-old",
+    destroy() {},
+  };
+  const backlinkDocumentEditorMap = new Map([["doc-a", existingEditor]]);
+
+  renderBacklinkDocumentGroup({
+    documentGroup: {
+      documentId: "doc-a",
+      activeBacklink: {
+        backlinkBlock: {
+          id: "block-a",
+          box: "box-a",
+        },
+      },
+    },
+    documentLiElement: {},
+    editorElement: { innerHTML: "stale" },
+    backlinkDocumentEditorMap,
+    backlinkDocumentViewState: {},
+    deps: {
+      updateBacklinkDocumentLiNavigation: () => {},
+      syncBacklinkDocumentProtyleState: (editor) => {
+        syncCallTargets.push(editor.id);
+      },
+      removeEditor: (targetEditor) => removedEditors.push(targetEditor.id),
+      ProtyleCtor: class FakeProtyle {
+        constructor() {
+          this.protyle = {};
+        }
+      },
+      app: {},
+      buildBacklinkDocumentRenderOptions: () => ({}),
+      getBacklinkDocumentRenderState: () => ({
+        showFullDocument: false,
+        contextVisibilityLevel: "nearby",
+      }),
+      applyCreatedBacklinkProtyleState: () => {},
+      addEditor: () => {},
+    },
+  });
+
+  assert.deepEqual(syncCallTargets, ["editor-old"]);
 });
 
 test("applyCreatedBacklinkProtyleState expands full document mode and skips item hiding", () => {
@@ -294,7 +344,6 @@ test("applyCreatedBacklinkProtyleState keeps the document collapsed in full mode
   const calls = [];
   const backlinkDocumentViewState = {
     documentFoldMap: new Map([["doc-a", true]]),
-    documentShowFullMap: new Map([["doc-a", true]]),
     documentVisibilityLevelMap: new Map([["doc-a", "full"]]),
   };
 

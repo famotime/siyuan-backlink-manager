@@ -37,6 +37,11 @@
         backlinkDocumentViewState.globalContextVisibilityLevel;
     let unsubscribeSetting: (() => void) | null = null;
 
+    // 响应式桥接说明：下方 state 对象的 setter 会被 Svelte 编译为 $$invalidate，
+    // 但仅当对应变量被模板或响应式语句引用时才真正触发 UI 更新（如 rootId / queryParams）；
+    // defalutEditors / inputChangeTimeoutId / backlinkProtyleItemFoldMap 等纯 JS 侧字段
+    // 的 setter 不会产生 invalidation，属预期行为。控制器必须通过 setter 写入桥接字段，
+    // 直接改组件变量（绕过 state）不会驱动任何渲染。
     const state = {
         get rootId() {
             return rootId;
@@ -172,7 +177,11 @@
     $: if (rootId !== previousRootId) {
         controller.initBaseData();
     }
-    $: controller.updateLastCriteria();
+    // 面板展开状态持久化：仅依赖 panelBacklinkViewExpand（变化时才重跑，避免 rootId 切换时
+    // 把旧文档条件写到新文档名下）；queryParams 的持久化由 updateRenderData 成功路径显式触发。
+    $: if (panelBacklinkViewExpand !== undefined) {
+        controller.updateLastCriteria();
+    }
 
     onMount(() => {
         showBacklinkProtyleBreadcrumb =

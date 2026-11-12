@@ -119,7 +119,7 @@
                 <select
                     class="b3-select fn__flex-center backlink-sort-select"
                     bind:value={queryParams.backlinkBlockSortMethod}
-                    on:change={updateRenderData}
+                    on:change={() => updateRenderData?.()}
                 >
                     {#each BACKLINK_BLOCK_SORT_METHOD_ELEMENT() as element}
                         <option

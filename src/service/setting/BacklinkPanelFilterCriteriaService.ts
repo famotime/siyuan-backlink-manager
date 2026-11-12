@@ -4,6 +4,7 @@ import { getBlockAttrs, setBlockAttrs } from "@/utils/api";
 import Instance from "@/utils/Instance";
 import { SettingService } from "./SettingService";
 import { mergeObjects } from "@/utils/object-util";
+import { criteriaJsonReplacer, normalizeCriteriaQueryParamsSets } from "./criteria-serialize";
 import { logError } from "@/utils/logger";
 
 const BACKLINK_FILTER_PANEL_LAST_CRITERIA_ATTRIBUTE_KEY = "custom-backlink-filter-panel-last-criteria";
@@ -21,6 +22,7 @@ export class BacklinkFilterPanelAttributeService {
 
         if (documentPanelCriteria) {
             documentPanelCriteria.queryParams.pageNum = 1;
+            normalizeCriteriaQueryParamsSets(documentPanelCriteria.queryParams);
             queryParams = mergeObjects(documentPanelCriteria.queryParams, defaultQueryParams);
         } else {
             let attrsMap = await getBlockAttrs(rootId);
@@ -31,6 +33,7 @@ export class BacklinkFilterPanelAttributeService {
                     let parseObject = JSON.parse(json) as BacklinkPanelFilterCriteria;
                     if ("queryParams" in parseObject) {
                         documentPanelCriteria = parseObject;
+                        normalizeCriteriaQueryParamsSets(documentPanelCriteria.queryParams);
                         parseObject.queryParams.backlinkKeywordStr = "";
                         queryParams = mergeObjects(documentPanelCriteria.queryParams, defaultQueryParams);
                     }
@@ -47,6 +50,11 @@ export class BacklinkFilterPanelAttributeService {
             CacheManager.ins.setBacklinkFilterPanelLastCriteria(rootId, documentPanelCriteria);
         }
 
+        // 切断与缓存对象的 Set 引用共享（mergeObjects 浅拷贝会按引用传递 Set），
+        // 避免 UI 侧直接突变缓存中的集合
+        queryParams.includeDocumentIds = new Set<string>(queryParams.includeDocumentIds ?? []);
+        queryParams.excludeDocumentIds = new Set<string>(queryParams.excludeDocumentIds ?? []);
+
         documentPanelCriteria.queryParams = queryParams;
         return documentPanelCriteria;
     }
@@ -55,12 +63,26 @@ export class BacklinkFilterPanelAttributeService {
         if (!rootId) {
             return;
         }
-        // 持久化前剥离关键词，避免把临时筛选状态写进块属性
-        const criteriaToPersist: BacklinkPanelFilterCriteria = JSON.parse(JSON.stringify(criteria));
+        // 持久化前剥离临时状态：关键词与 pageNum 不落盘（读取端关键词清空、pageNum 固定重置为 1）
+        const criteriaToPersist: BacklinkPanelFilterCriteria = JSON.parse(
+            JSON.stringify(criteria, criteriaJsonReplacer),
+        );
         criteriaToPersist.queryParams.backlinkKeywordStr = "";
+        criteriaToPersist.queryParams.pageNum = 1;
 
         let lastCriteria = await this.getPanelCriteria(rootId);
-        if (JSON.stringify(criteriaToPersist) === JSON.stringify(lastCriteria)) {
+        let lastCriteriaJson: string;
+        try {
+            // 与持久化口径对齐后再比较：关键词与 pageNum 均为临时状态，不参与变更检测
+            lastCriteria.queryParams.pageNum = 1;
+            lastCriteria.queryParams.backlinkKeywordStr = "";
+            lastCriteriaJson = JSON.stringify(lastCriteria, criteriaJsonReplacer);
+        } catch (e) {
+            // lastCriteria 含不可序列化字段时跳过本轮去重比较，直接走持久化
+            logError("反链面板 序列化历史筛选条件失败", e);
+            lastCriteriaJson = "";
+        }
+        if (lastCriteriaJson && JSON.stringify(criteriaToPersist) === lastCriteriaJson) {
             return;
         }
 

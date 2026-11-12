@@ -16,12 +16,18 @@ import {
 } from "./backlink-panel-host.js";
 import { mountOrUpdateDocumentBottomBacklinkHost } from "./document-backlink-host-lifecycle.js";
 import { shouldIgnoreDocumentBottomBacklinkForProtyle } from "./document-protyle-guard.js";
+import { resolveBacklinkBottomPanelDisplay } from "./document-bottom-display.js";
+import { createKeyedPromiseQueue } from "@/utils/promise-queue-util";
 import { createDocumentTitleIconMenuHandlers } from "./document-title-icon-menus.js";
 
 
 let backlinkPanelPageSvelteMap: Map<string, BacklinkFilterPanelPageSvelte> = new Map();
 let backlinkPanelScrollCleanupMap: Map<string, () => void> = new Map();
 let documentProtyleElementMap: Map<string, HTMLElement> = new Map();
+
+// 底部面板刷新队列：switch-protyle 与 loaded-protyle-static 会对同一文档接连触发两次，
+// 按宿主元素串行化，避免两次并发判定交错走 mount 造成双面板/孤儿面板
+const bottomPanelRefreshQueue = createKeyedPromiseQueue();
 
 // 标题图标菜单处理器：面板刷新/销毁与设置读取通过依赖注入接入
 const titleIconMenuHandlers = createDocumentTitleIconMenuHandlers({
@@ -112,49 +118,41 @@ async function getDocumentBottomBacklinkPanelDisplay(documentContentElement: HTM
     })) {
         return false;
     }
-    // 如果是闪卡界面，不显示底部反链面板
-    let isCardBlock = hasClosestByClassName(documentContentElement, "card__block")
-    if (isCardBlock) {
-        let flashCardBottomDisplay = SettingService.ins.SettingConfig.flashCardBottomDisplay;
-        if (!flashCardBottomDisplay) {
-            return false;
-        }
-    }
+    const isCardBlock = hasClosestByClassName(documentContentElement, "card__block");
     // 必须是页签文档或悬浮窗才可以通过。防止 Dock 栏的插件渲染 protyle 加载反链。
-    let isLayoutCenter = hasClosestByClassName(documentContentElement, "layout__center");
-    let isPopoverBlock = hasClosestByClassName(documentContentElement, "block__popover");
     // 搜索弹窗的预览也显示底部反链面板，fn__flex-1 search__preview protyle
-    let isSearchDialog = hasClosestById(documentContentElement, "searchPreview");
-    if (!isLayoutCenter && !isPopoverBlock && !isSearchDialog) {
-        return false;
-    }
+    const isLayoutCenter = hasClosestByClassName(documentContentElement, "layout__center");
+    const isPopoverBlock = hasClosestByClassName(documentContentElement, "block__popover");
+    const isSearchDialog = hasClosestById(documentContentElement, "searchPreview");
 
-    let documentBottomDisplay = SettingService.ins.SettingConfig.documentBottomDisplay;
-
-    if (documentBottomDisplay) {
+    const globalDocumentBottomDisplay = SettingService.ins.SettingConfig.documentBottomDisplay;
+    let hasBacklinks = true;
+    if (globalDocumentBottomDisplay) {
         let hasBacklinksSql = generateGetDocHasBacklinksSql(rootId);
         let backlinkCountResult = await sql(hasBacklinksSql);
-        if (!backlinkCountResult || !backlinkCountResult[0] || !backlinkCountResult[0].count) {
-            documentBottomDisplay = false;
-        }
-    }
-    let docProtyleElement = null;
-    if (documentContentElement.matches(".protyle-wysiwyg--attr")) {
-        docProtyleElement = documentContentElement;
-    } else {
-        docProtyleElement = documentContentElement.querySelector(`div.protyle-wysiwyg--attr[${DOCUMENT_BOTTOM_SHOW_BACKLINK_FILTER_PANEL_ATTRIBUTE_KEY}]`);
+        hasBacklinks = Boolean(
+            backlinkCountResult && backlinkCountResult[0] && backlinkCountResult[0].count,
+        );
     }
 
-    if (docProtyleElement) {
-        let attributeValue = docProtyleElement.getAttribute(DOCUMENT_BOTTOM_SHOW_BACKLINK_FILTER_PANEL_ATTRIBUTE_KEY);
-        if (attributeValue == "1") {
-            documentBottomDisplay = true;
-        } else if (attributeValue == "-1") {
-            documentBottomDisplay = false;
-        }
-    }
+    const docProtyleElement = documentContentElement.matches(".protyle-wysiwyg--attr")
+        ? documentContentElement
+        : documentContentElement.querySelector(`div.protyle-wysiwyg--attr[${DOCUMENT_BOTTOM_SHOW_BACKLINK_FILTER_PANEL_ATTRIBUTE_KEY}]`);
+    const attributeOverride = docProtyleElement
+        ? docProtyleElement.getAttribute(DOCUMENT_BOTTOM_SHOW_BACKLINK_FILTER_PANEL_ATTRIBUTE_KEY)
+        : null;
 
-    return documentBottomDisplay;
+    // 三态覆盖矩阵（硬性门控 → 全局设置 + 反链存在性基线 → 属性覆盖）收敛为纯函数
+    return resolveBacklinkBottomPanelDisplay({
+        isCardBlock: Boolean(isCardBlock),
+        flashCardBottomDisplay: SettingService.ins.SettingConfig.flashCardBottomDisplay,
+        isLayoutCenter: Boolean(isLayoutCenter),
+        isPopoverBlock: Boolean(isPopoverBlock),
+        isSearchDialog: Boolean(isSearchDialog),
+        globalDocumentBottomDisplay: Boolean(globalDocumentBottomDisplay),
+        hasBacklinks,
+        attributeOverride,
+    });
 }
 
 
@@ -162,14 +160,17 @@ async function refreshBacklinkPanelToBottom(documentContentElement: HTMLElement,
     if (!documentContentElement || !rootId) {
         return;
     }
-    let bottomDisplay = await getDocumentBottomBacklinkPanelDisplay(documentContentElement, rootId);
-    // 如果该文档不需要显示，则尝试删除该元素内部可能存在的底部反链。
-    if (!bottomDisplay) {
-        destroyPanel(documentContentElement);
-        return;
-    } else {
+    // 按宿主元素串行化：后到的刷新等待前序判定（含 await SQL）落定后再执行，
+    // 消除双事件并发时「双方都判 mount」的交错窗口
+    await bottomPanelRefreshQueue.run(documentContentElement, async () => {
+        let bottomDisplay = await getDocumentBottomBacklinkPanelDisplay(documentContentElement, rootId);
+        // 如果该文档不需要显示，则尝试删除该元素内部可能存在的底部反链。
+        if (!bottomDisplay) {
+            destroyPanel(documentContentElement);
+            return;
+        }
         addBacklinkPanelToBottom(documentContentElement, rootId, focusBlockId);
-    }
+    });
 }
 
 async function addBacklinkPanelToBottom(documentContentElement: HTMLElement, rootId: string, focusBlockId: string) {
@@ -250,7 +251,11 @@ function createDocumentBottomBacklinkHost(documentContentElement: HTMLElement, r
 
     backlinkPanelPageSvelteMap.set(panelId, pageSvelte);
     backlinkPanelScrollCleanupMap.set(panelId, detachScrollCleanup);
-    documentProtyleElementMap.set(panelId, protyleWysiwygElement as HTMLElement);
+    // protyle 元素在挂载时序内可能尚未渲染（querySelector 返回 null），此时不入表，
+    // 由轮询循环的空防护保证后续不会对其做样式同步
+    if (protyleWysiwygElement) {
+        documentProtyleElementMap.set(panelId, protyleWysiwygElement as HTMLElement);
+    }
     // handleProtyleHeightChange(protyleElement)
 }
 
@@ -264,24 +269,20 @@ function destroyPanel(documentContentElement: HTMLElement) {
         return;
     }
     let panelId = backlinkPanelBottomElement.getAttribute("misuzu-backlink-panel-id");
-    if (!panelId) {
-        return;
-    }
     documentProtyleElementMap.delete(panelId);
-    let pageSvelte = backlinkPanelPageSvelteMap.get(panelId);
-    let detachScrollCleanup = backlinkPanelScrollCleanupMap.get(panelId);
-    if (!pageSvelte) {
+    let pageSvelte = panelId ? backlinkPanelPageSvelteMap.get(panelId) : undefined;
+    let detachScrollCleanup = panelId ? backlinkPanelScrollCleanupMap.get(panelId) : undefined;
+    if (panelId) {
+        backlinkPanelPageSvelteMap.delete(panelId);
         backlinkPanelScrollCleanupMap.delete(panelId);
-        return;
     }
-    backlinkPanelPageSvelteMap.delete(panelId);
-    backlinkPanelScrollCleanupMap.delete(panelId);
     destroyBacklinkPanelHost({
         panelInstance: pageSvelte,
         detachScrollCleanup,
     });
+    // 无论 Svelte 实例是否仍在注册表中，都移除宿主元素，
+    // 避免「注册表已缺失但空面板 div 常驻文档」的孤儿状态
     backlinkPanelBottomElement.remove();
-
 }
 
 function destroyAllPanel() {
@@ -311,11 +312,15 @@ function intervalSetNodePaddingBottom() {
         let paddingBottomSize = "48px";
         for (const key of documentProtyleElementMap.keys()) {
             let protyleElement = documentProtyleElementMap.get(key);
-
-            if (parseFloat(protyleElement.style.paddingBottom) > 88) {
+            // 挂载时序内 protyle 元素可能查询失败（存入 null），或面板销毁后元素已游离；
+            // 跳过避免每 50ms 抛 TypeError / 对游离节点做无效写入
+            if (!protyleElement?.style || !protyleElement.isConnected) {
+                continue;
+            }
+            if (parseFloat(protyleElement.style.paddingBottom) > 88 && protyleElement.style.paddingBottom !== paddingBottomSize) {
                 protyleElement.style.paddingBottom = paddingBottomSize;
             }
-            let panelElement = protyleElement.parentElement.querySelector(".backlink-panel-document-bottom__area") as HTMLElement;
+            let panelElement = protyleElement.parentElement?.querySelector(".backlink-panel-document-bottom__area") as HTMLElement;
             if (panelElement && protyleElement.style.paddingLeft != panelElement.style.paddingLeft) {
                 let paddingWidthPx = paddingWidthSize + "px";
                 if (paddingWidthSize == undefined || paddingWidthSize == null) {

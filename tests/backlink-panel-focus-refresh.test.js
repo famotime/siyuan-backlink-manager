@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
 import {
   buildBacklinkPanelInitStrategy,
@@ -105,5 +106,28 @@ test("resolveBacklinkPanelFocusRefresh only refreshes when the focused block cha
       nextFocusBlockId: "block-b",
       shouldRefresh: false,
     },
+  );
+});
+
+test("handleProtyleFocus updates focusBlockId without triggering initBaseData to prevent automatic collapse/reload", () => {
+  const controllerSource = fs.readFileSync(
+    new URL("../src/components/panel/backlink-panel-controller.js", import.meta.url),
+    "utf8",
+  );
+
+  const handleProtyleFocusBlock =
+    controllerSource.match(
+      /const handleProtyleFocus = \(event\) => \{[\s\S]*?\n    \};/,
+    )?.[0] || "";
+
+  assert.ok(handleProtyleFocusBlock, "handleProtyleFocus block must exist");
+  assert.match(
+    handleProtyleFocusBlock,
+    /state\.focusBlockId = focusRefresh\.nextFocusBlockId;/,
+  );
+  assert.doesNotMatch(
+    handleProtyleFocusBlock,
+    /\binitBaseData\(\)/,
+    "handleProtyleFocus must never call initBaseData to prevent clearing existing panel views",
   );
 });

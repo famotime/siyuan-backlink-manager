@@ -201,9 +201,8 @@ export function createBacklinkPanelController(state) {
         focusBlockId: state.focusBlockId,
         protyle,
       });
-      if (focusRefresh.shouldRefresh) {
+      if (focusRefresh.nextFocusBlockId) {
         state.focusBlockId = focusRefresh.nextFocusBlockId;
-        initBaseData();
       }
     };
 

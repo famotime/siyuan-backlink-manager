@@ -42,8 +42,11 @@ export function createBacklinkPanelNavigationActions({
     if (!activeBacklink || !blockId) {
       return false;
     }
+    if (contextVisibilityLevel === "full") {
+      return true;
+    }
     if (blockId === documentId) {
-      return contextVisibilityLevel === "full";
+      return true;
     }
     if (blockId === activeBacklink?.backlinkBlock?.id) {
       return true;

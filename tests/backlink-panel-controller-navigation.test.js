@@ -398,3 +398,95 @@ test("navigateBacklinkBreadcrumb rerenders when the current preview can locate t
     ["jump", "content-extended", "heading-1"],
   ]);
 });
+
+test("navigateBacklinkBreadcrumb in full mode jumps directly without rerendering", () => {
+  const calls = [];
+  const fullEditor = {
+    protyle: {
+      contentElement: {
+        id: "content-full",
+      },
+    },
+  };
+  const documentLiElement = {
+    getAttribute(name) {
+      return name === "data-node-id" ? "doc-a" : null;
+    },
+    nextElementSibling: {
+      querySelector() {
+        return null;
+      },
+    },
+  };
+  const activeBacklink = {
+    backlinkBlock: {
+      id: "block-focus",
+    },
+    sourceWindows: {
+      core: {
+        windowBlockIds: ["block-focus"],
+      },
+    },
+  };
+  const state = {
+    backlinkDocumentGroupArray: [
+      {
+        documentId: "doc-a",
+        activeBacklink,
+      },
+    ],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkDocumentViewState: {
+      documentVisibilityLevelMap: new Map([["doc-a", "full"]]),
+    },
+    backlinkDocumentEditorMap: new Map([["doc-a", fullEditor]]),
+  };
+
+  const actions = createBacklinkPanelNavigationActions({
+    state,
+    getCyclicBacklinkIndex() {
+      return 0;
+    },
+    isArrayEmpty() {
+      return false;
+    },
+    cycleBacklinkDocumentVisibilityLevel() {
+      return "full";
+    },
+    markBacklinkDocumentVisibilityLevel(viewState, documentId, level) {
+      calls.push(["mark-level", documentId, level]);
+    },
+    getBacklinkDocumentRenderState(viewState, documentId) {
+      return {
+        contextVisibilityLevel: "full",
+      };
+    },
+    markBacklinkDocumentFullView() {},
+    expandBacklinkDocument(documentLiElementArg) {
+      calls.push(["expand", documentLiElementArg]);
+    },
+    refreshBacklinkDocumentGroupById(documentId) {
+      calls.push(["refresh", documentId]);
+    },
+    jumpToBreadcrumbBlockInPreview(protyleContentElement, blockId) {
+      calls.push(["jump", protyleContentElement.id, blockId]);
+      return true;
+    },
+    getBacklinkSourceWindowByLevel(activeBacklinkArg, level) {
+      return activeBacklinkArg?.sourceWindows?.[level] || null;
+    },
+    getBacklinkSourceWindowBodyRange(sourceWindow) {
+      return {
+        windowBlockIds: sourceWindow?.windowBlockIds || [],
+      };
+    },
+  });
+
+  const navigated = actions.navigateBacklinkBreadcrumb(documentLiElement, "heading-any");
+
+  assert.equal(navigated, true);
+  assert.deepEqual(calls, [
+    ["expand", documentLiElement],
+    ["jump", "content-full", "heading-any"],
+  ]);
+});

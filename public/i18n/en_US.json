@@ -53,5 +53,15 @@
     "prevBacklinkAria": "Previous backlink block",
     "nextBacklinkAria": "Next backlink block",
     "stepPrevLevelAria": "Switch to previous context level",
-    "stepNextLevelAria": "Switch to next context level"
+    "stepNextLevelAria": "Switch to next context level",
+    "deleteDocAria": "Delete source document",
+    "deleteDocConfirmTitle": "Confirm Delete Document",
+    "deleteDocConfirmTip": "Are you sure you want to delete document \"${x}\"? It can be restored from the trash (history).",
+    "deleteDocWithSubFilesTip": "Are you sure you want to delete document \"${x}\"? It contains ${y} sub-documents, which will also be deleted!",
+    "deleteDocCurrentDocBlocked": "Cannot delete the currently viewed document from the backlink panel",
+    "deleteDocSuccess": "Document \"${x}\" deleted",
+    "deleteDocFailed": "Failed to delete document: ${x}",
+    "menuOpenRight": "Open on the right",
+    "menuOpenTab": "Open in new tab",
+    "menuDeleteDoc": "Delete document"
 }

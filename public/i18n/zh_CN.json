@@ -45,7 +45,7 @@
     "menuReset": "恢复默认",
     "menuShowBottomPanel": "始终显示该文档底部反链",
     "menuHideBottomPanel": "始终隐藏该文档底部反链",
-    "docTitleTooltip": "左键打开，右键右侧打开",
+    "docTitleTooltip": "左键在新页签打开，右键在右侧分屏打开",
     "clickToLocate": "（点击跳转定位）",
     "docTitleFallback": "文档标题",
     "refBlockFallback": "被引用的块",
@@ -53,5 +53,15 @@
     "prevBacklinkAria": "上一个反链块",
     "nextBacklinkAria": "下一个反链块",
     "stepPrevLevelAria": "切换到上一个上下文层级",
-    "stepNextLevelAria": "切换到下一个上下文层级"
+    "stepNextLevelAria": "切换到下一个上下文层级",
+    "deleteDocAria": "删除来源文档",
+    "deleteDocConfirmTitle": "确认删除文档",
+    "deleteDocConfirmTip": "确认删除文档「${x}」吗？删除后可在思源回收站（历史记录）中恢复。",
+    "deleteDocWithSubFilesTip": "确认删除文档「${x}」吗？该文档下包含 ${y} 个子文档，将一并删除！",
+    "deleteDocCurrentDocBlocked": "无法在反链面板中删除当前正在浏览的文档",
+    "deleteDocSuccess": "文档「${x}」已删除",
+    "deleteDocFailed": "删除文档失败: ${x}",
+    "menuOpenRight": "在右侧分屏打开",
+    "menuOpenTab": "在新页签打开",
+    "menuDeleteDoc": "删除文档"
 }

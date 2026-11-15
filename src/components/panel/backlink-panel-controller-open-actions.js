@@ -17,6 +17,7 @@ export function createBacklinkPanelOpenActions({
   getLastKnownFocusedWndElement,
   currentTab,
   documentRef = globalThis.document,
+  onOpenContextMenu = null,
 } = {}) {
   function updateFocusedWndCache(wndElement) {
     if (!wndElement) {
@@ -126,6 +127,19 @@ export function createBacklinkPanelOpenActions({
   function contextmenuBacklinkDocumentLiElement(event) {
     const target = event.currentTarget;
     const targetRole = getBacklinkDocumentTargetRole(event.target);
+    if (onOpenContextMenu && (targetRole === "title" || targetRole === "other")) {
+      event.preventDefault();
+      event.stopPropagation();
+      const docId = target.getAttribute("data-node-id");
+      const backlinkBlockId = target.getAttribute("data-backlink-block-id");
+      onOpenContextMenu({
+        event,
+        documentId: docId,
+        backlinkBlockId,
+        target,
+      });
+      return;
+    }
     const openArea = getBacklinkDocumentOpenArea({
       trigger: "contextmenu",
       ctrlKey: event.ctrlKey,

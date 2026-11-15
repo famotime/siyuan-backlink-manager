@@ -12,7 +12,7 @@ import {
   buildBacklinkBreadcrumbItemsHtml,
 } from "./backlink-breadcrumb.js";
 // 单行短文案（≤12 字），详细交互说明不再塞入 tooltip；文案经 i18n 参数传入，缺省中文回退
-const BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK = "左键打开，右键右侧打开";
+const BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK = "左键在新页签打开，右键在右侧分屏打开";
 
 export function buildBacklinkTargetBlockItemHtml(targetBlock = {}, i18n = {}) {
   const blockId = String(targetBlock?.id || "").trim();
@@ -178,8 +178,11 @@ export function buildBacklinkDocumentListItemHtml({
 <svg class="b3-list-item__arrow b3-list-item__arrow--open" style="fill:none!important;"><use xlink:href="#iconBlChevronRight"></use></svg>
 </span>
 <svg class="b3-list-item__graphic popover__block" style="fill:none!important;"><use xlink:href="#iconFile"></use></svg>
-<span class="b3-list-item__text ariaLabel" aria-label="${docTitleTooltip}">
+<span class="b3-list-item__text">
 ${documentName}
+</span>
+<span class="backlink-document-action-group">
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${i18n?.deleteDocAria || "删除来源文档"}"><use xlink:href="#iconBlTrash"></use></svg>
 </span>
 <span class="backlink-document-nav-group">
 <svg class="b3-list-item__graphic counter ariaLabel backlink-nav-button previous-backlink-icon" style="fill:none!important;" aria-label="${i18n?.prevBacklinkAria || "上一个反链块"}"><use xlink:href="#iconBlChevronLeft"></use></svg>
@@ -302,11 +305,9 @@ export function updateBacklinkDocumentLiNavigation(
     }
   }
   if (textElement) {
-    textElement.setAttribute(
-      "aria-label",
-      i18n?.docTitleTooltip || BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK,
-    );
+    textElement.removeAttribute?.("aria-label");
     textElement.removeAttribute?.("title");
+    textElement.classList?.remove?.("ariaLabel");
   }
   if (breadcrumbElement) {
     const breadcrumbItems = buildBacklinkBreadcrumbItems(
@@ -346,6 +347,7 @@ export function createBacklinkDocumentListItemElement({
   onStepContextLevel,
   onBreadcrumbNavigate,
   onTargetBlockClick,
+  onDeleteDocument,
 } = {}) {
   if (!documentGroup || !documentRef?.createElement) {
     return null;
@@ -387,6 +389,14 @@ export function createBacklinkDocumentListItemElement({
       event.preventDefault();
       event.stopPropagation();
       onToggle?.(documentLiElement);
+    });
+
+  documentLiElement
+    .querySelector(".backlink-action-delete")
+    ?.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onDeleteDocument?.(documentGroup, documentLiElement);
     });
 
   documentLiElement.addEventListener("mousedown", (event) => {

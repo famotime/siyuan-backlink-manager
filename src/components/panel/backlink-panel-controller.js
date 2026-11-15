@@ -22,9 +22,13 @@ import {
 import { isStrBlank, splitKeywordStringToArray } from "@/utils/string-util";
 import { createGenerationToken } from "@/utils/async-generation";
 import { delayedTwiceRefresh } from "@/utils/timing-util";
-import { getBatchBlockIdIndex, getBlockIsFolded } from "@/utils/api";
+import { getBatchBlockIdIndex, getBlockIsFolded, getDocInfo, removeDocByID } from "@/utils/api";
 import { getOpenTabActionByZoomIn } from "@/utils/siyuan-util";
-import { Constants, openMobileFileById, openTab, Protyle } from "siyuan";
+import { Constants, openMobileFileById, openTab, Protyle, Menu, confirm, showMessage } from "siyuan";
+import {
+  requestDeleteSourceDocument,
+  performOptimisticDocumentRemoval,
+} from "./backlink-document-deletion.js";
 import {
   getCyclicBacklinkIndex,
   groupBacklinksByDocument,
@@ -160,6 +164,76 @@ export function createBacklinkPanelController(state) {
     }
   }
 
+  function handleDeleteDocument(documentGroup, documentLiElement) {
+    const documentId =
+      documentGroup?.documentId ||
+      documentLiElement?.getAttribute?.("data-node-id") ||
+      "";
+    const documentName =
+      documentGroup?.documentName ||
+      documentLiElement?.querySelector?.(".b3-list-item__text")?.textContent?.trim() ||
+      "";
+    return requestDeleteSourceDocument({
+      documentId,
+      documentName,
+      currentRootId: state.rootId,
+      i18n: EnvConfig.ins.i18n,
+      getDocInfoFn: getDocInfo,
+      removeDocByIDFn: removeDocByID,
+      confirmFn: typeof confirm === "function" ? confirm : globalThis?.confirm,
+      showMessageFn: typeof showMessage === "function" ? showMessage : null,
+      onRemovalSuccess: () => {
+        performOptimisticDocumentRemoval({
+          state,
+          documentId,
+          editorRegistry,
+          detachDocumentGroupRefreshTracking,
+          backlinkULElement: state.backlinkULElement,
+        });
+      },
+    });
+  }
+
+  function handleOpenContextMenu({ event, documentId, backlinkBlockId, target }) {
+    const i18n = EnvConfig.ins.i18n;
+    if (typeof Menu === "function") {
+      try {
+        const menu = new Menu();
+        menu.addItem({
+          icon: "iconLayoutRight",
+          label: i18n?.menuOpenRight || "在右侧分屏打开",
+          click: () => {
+            openBlockTab(documentId, backlinkBlockId, { openArea: "right" });
+          },
+        });
+        menu.addItem({
+          icon: "iconFile",
+          label: i18n?.menuOpenTab || "在新页签打开",
+          click: () => {
+            openBlockTab(documentId, backlinkBlockId, { openArea: "main" });
+          },
+        });
+        menu.addSeparator();
+        menu.addItem({
+          icon: "iconBlTrash",
+          label: i18n?.menuDeleteDoc || "删除文档",
+          warning: true,
+          click: () => {
+            handleDeleteDocument({ documentId }, target);
+          },
+        });
+        menu.open({
+          x: event.clientX,
+          y: event.clientY,
+        });
+        return;
+      } catch (_) {
+        // 降级回退到默认行为
+      }
+    }
+    openBlockTab(documentId, backlinkBlockId, { openArea: "right" });
+  }
+
   function attachDocumentInteractionTracking() {
     const documentRef = state.backlinkULElement?.ownerDocument || document;
     const eventBus = EnvConfig.ins.plugin?.eventBus;
@@ -190,6 +264,7 @@ export function createBacklinkPanelController(state) {
       getLastKnownFocusedWndElement: () => lastKnownFocusedWndElement,
       currentTab: state.currentTab,
       documentRef,
+      onOpenContextMenu: handleOpenContextMenu,
     });
 
     const handleFocusIn = panelOpenActions.handleFocusIn;
@@ -244,6 +319,7 @@ export function createBacklinkPanelController(state) {
     getLastKnownFocusedWndElement: () => lastKnownFocusedWndElement,
     currentTab: state.currentTab,
     documentRef: document,
+    onOpenContextMenu: handleOpenContextMenu,
   });
 
   function clickBacklinkDocumentLiElement(event) {
@@ -364,6 +440,8 @@ export function createBacklinkPanelController(state) {
       navigateBacklinkBreadcrumb(documentLiElement, blockId),
     handleTargetBlockClick: (event, blockId, rootId, blockType) =>
       panelOpenActions.handleTargetBlockClick(event, blockId, rootId, blockType),
+    onDeleteDocument: (documentGroup, documentLiElement) =>
+      handleDeleteDocument(documentGroup, documentLiElement),
     showReferencedTargetBlock: () =>
       Boolean(SettingService.ins.SettingConfig?.showReferencedTargetBlock),
   });

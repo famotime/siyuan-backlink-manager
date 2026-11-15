@@ -187,3 +187,22 @@ export async function getBacklink2(id: string, k: string, mk: string, sort: stri
 
     return request(url, data);
 }
+
+// **************************************** Filetree & Doc ****************************************
+
+export async function removeDocByID(id: string): Promise<any> {
+    let data = {
+        id: id,
+    };
+    let url = '/api/filetree/removeDocByID';
+    return request(url, data);
+}
+
+export async function getDocInfo(id: string): Promise<{ name?: string; subFileCount?: number; [key: string]: any } | null> {
+    let data = {
+        id: id,
+    };
+    let url = '/api/block/getDocInfo';
+    return request(url, data);
+}
+

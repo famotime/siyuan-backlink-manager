@@ -390,6 +390,49 @@
     white-space: nowrap;
 }
 
+.backlink-panel__area .backlink-document-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.15s ease-in-out;
+}
+
+.backlink-panel__area .backlink-document-title-row:hover .backlink-document-action-group,
+.backlink-panel__area .backlink-document-action-group:focus-within {
+    opacity: 1;
+}
+
+.backlink-panel__area .backlink-action-button {
+    cursor: pointer;
+    box-sizing: content-box;
+    width: var(--bl-icon-size);
+    height: var(--bl-icon-size);
+    padding: calc((var(--bl-control-height) - var(--bl-icon-size)) / 2);
+    margin: calc((var(--bl-icon-size) - var(--bl-control-height)) / 2);
+    border-radius: var(--b3-border-radius);
+    color: var(--b3-theme-on-surface);
+    stroke: currentColor;
+    fill: none !important;
+    transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.backlink-panel__area .backlink-action-button:hover {
+    background-color: var(--b3-theme-background);
+}
+
+.backlink-panel__area .backlink-action-button.backlink-action-delete:hover {
+    color: var(--b3-theme-error);
+    background-color: var(--b3-theme-error-lighter, rgba(235, 87, 87, 0.12));
+}
+
+@media (hover: none) {
+    .backlink-panel__area .backlink-document-action-group {
+        opacity: 0.6;
+    }
+}
+
 .backlink-panel__area .backlink-nav-button {
     cursor: pointer;
     /* 视觉图标 16px，通过 padding 将点击热区扩展到 28px，负 margin 保持布局不变 */

@@ -7,7 +7,7 @@ import {
   updateBacklinkDocumentLiNavigation,
 } from "../src/components/panel/backlink-document-row.js";
 
-test("buildBacklinkDocumentListItemHtml renders title aria text and progress text", () => {
+test("buildBacklinkDocumentListItemHtml renders document title and progress text without title tooltip", () => {
   const html = buildBacklinkDocumentListItemHtml({
     documentName: "Document A",
     docAriaText: "A".repeat(120),
@@ -30,11 +30,11 @@ test("buildBacklinkDocumentListItemHtml renders title aria text and progress tex
 
   assert.match(html, /Document A/);
   assert.match(html, /2\/3/);
-  assert.match(
+  assert.doesNotMatch(
     html,
-    /aria-label="左键打开，右键右侧打开"/,
+    /aria-label="左键在新页签打开，右键在右侧分屏打开"/,
   );
-  assert.doesNotMatch(html, /title="左键打开，右键右侧打开"/);
+  assert.doesNotMatch(html, /title="左键在新页签打开，右键在右侧分屏打开"/);
   assert.doesNotMatch(html, /aria-label="A{100}"/);
   assert.match(html, /backlink-document-header-row/);
   assert.match(html, /backlink-document-title-row/);
@@ -149,10 +149,7 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
 
   assert.equal(documentLiElement.attrs["data-backlink-block-id"], "block-a");
   assert.equal(progressElement.textContent, "1/1");
-  assert.equal(
-    textElement.attrs["aria-label"],
-    "左键打开，右键右侧打开",
-  );
+  assert.equal(textElement.attrs["aria-label"], undefined);
   assert.equal(textElement.attrs.title, undefined);
   assert.match(breadcrumbElement.innerHTML, /protyle-breadcrumb__item/);
   assert.match(breadcrumbElement.innerHTML, /data-node-id="heading-1"/);

@@ -58,7 +58,7 @@ export function getBacklinkDocumentOpenArea({
 export function shouldHandleBacklinkDocumentClick({
   targetRole = "other",
 } = {}) {
-  return targetRole !== "toggle";
+  return targetRole !== "toggle" && targetRole !== "delete";
 }
 
 function getBacklinkSourceWindowRenderMode(
@@ -182,6 +182,10 @@ export function getBacklinkDocumentTargetRole(target) {
     target.classList.contains("b3-list-item__arrow")
   ) {
     return "toggle";
+  }
+
+  if (target.closest(".backlink-action-delete")) {
+    return "delete";
   }
 
   if (target.closest(".b3-list-item__text")) {

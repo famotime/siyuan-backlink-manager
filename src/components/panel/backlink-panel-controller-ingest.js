@@ -14,6 +14,7 @@ import {
     escapeContainerToTopBlockId,
     resolveActiveLandingTarget,
     getLastActiveCursor,
+    resolveCardSourceBlock,
 } from "./backlink-cursor-tracker.js";
 import {
     checkHeadingCascade,
@@ -23,6 +24,7 @@ import {
 } from "../../service/backlink/backlink-ingest-service.ts";
 import { timeCapsuleUndoManager } from "../../service/backlink/time-capsule-undo-manager.ts";
 import { CacheManager } from "../../config/CacheManager.ts";
+import { getChildBlocks } from "../../utils/api.ts";
 import { logError, logInfo } from "../../utils/logger.ts";
 
 /**
@@ -31,6 +33,7 @@ import { logError, logInfo } from "../../utils/logger.ts";
 export async function performMaterialIngest({
     documentGroup,
     documentLiElement,
+    eventTarget = null,
     state,
     i18n = {},
     windowRef = globalThis.window,
@@ -48,10 +51,29 @@ export async function performMaterialIngest({
 
     const sourceRootId = documentGroup.documentId;
     const activeBacklink = documentGroup.activeBacklink;
-    const sourceBlockId =
+    const fallbackBlockId =
         activeBacklink?.backlinkBlock?.id ||
         documentLiElement?.getAttribute?.("data-backlink-block-id") ||
         sourceRootId;
+
+    const cardElement =
+        documentLiElement?.closest?.(".backlink-card") ||
+        documentLiElement?.nextElementSibling ||
+        documentLiElement;
+
+    // 解析当前卡片内用户光标所在块、选区文本或触发目标
+    const selection = windowRef?.getSelection?.();
+    const sourceResolution = resolveCardSourceBlock({
+        cardElement,
+        selection,
+        eventTarget,
+        fallbackBlockId,
+    });
+
+    const sourceBlockId = sourceResolution.sourceBlockId || fallbackBlockId;
+    const isSlice = sourceResolution.isSlice;
+    const selectedText = sourceResolution.selectedText;
+    const sourceBlockElement = sourceResolution.sourceBlockElement;
 
     if (!sourceBlockId) {
         showMsg("未定位到待吸收的来源反链块");
@@ -59,50 +81,46 @@ export async function performMaterialIngest({
     }
 
     // 1. 判定落点目标 (Target Landing Document & Block)
+    // 目标文档必定是当前正在编辑/写作的主文档（state.rootId 优先）
     const landingTarget = resolveActiveLandingTarget({
-        documentRef,
         windowRef,
         defaultRootId: state?.rootId || "",
     });
 
-    if (!landingTarget || !landingTarget.rootId) {
+    const targetRootId = landingTarget?.rootId || state?.rootId || "";
+
+    if (!targetRootId) {
         showMsg(i18n?.noActiveTargetDocTip || "请先在工作区打开目标写作文档");
         return { success: false, reason: "NO_TARGET_DOC" };
     }
 
-    const targetRootId = landingTarget.rootId;
-    let targetPreviousId = landingTarget.blockId || "";
+    let targetPreviousId = "";
     let targetParentId = "";
 
-    // 尝试根据活动光标元素进行破坏性容器外逃逸
-    if (landingTarget.protyle?.wysiwyg?.element) {
-        const selection = windowRef?.getSelection?.();
-        const anchorNode = selection?.anchorNode;
-        if (anchorNode) {
-            const anchorEl = anchorNode.nodeType === 1 ? anchorNode : anchorNode.parentElement;
-            const escapedId = escapeContainerToTopBlockId(anchorEl);
-            if (escapedId) {
-                targetPreviousId = escapedId;
+    // 只有当 landingTarget.blockId 确实存在且属于当前目标文档、且不等于反链源块自身时，才作为插入基准
+    if (landingTarget?.blockId && landingTarget.blockId !== sourceBlockId) {
+        targetPreviousId = landingTarget.blockId;
+    }
+
+    // 若当前主文档未捕获到具体光标块，寻找当前主文档的末尾块作为 previousID（确保新内容追加在正文末尾）
+    if (!targetPreviousId) {
+        const getChildBlocksFn = apiOverrides.getChildBlocks || getChildBlocks;
+        try {
+            const childBlocks = await getChildBlocksFn(targetRootId);
+            if (Array.isArray(childBlocks) && childBlocks.length > 0) {
+                targetPreviousId = childBlocks[childBlocks.length - 1].id;
             }
+        } catch (e) {
+            logError("获取目标文档末尾块失败:", e);
         }
     }
 
-    // 若无明确的前序块，则插入至目标文档末尾 (parentID = targetRootId)
+    // 若目标文档完全为空（无任何子块），则以目标文档本身为 parentID 作为首块插入
     if (!targetPreviousId) {
         targetParentId = targetRootId;
     }
 
-    // 2. 检查选区状态以决策双模 (Slice vs Move)
-    const selection = windowRef?.getSelection?.();
-    const cardElement =
-        documentLiElement?.closest?.(".backlink-card") ||
-        documentLiElement?.nextElementSibling ||
-        documentLiElement;
-
-    const isSlice = isSelectionInsideCard(selection, cardElement);
-    const selectedText = isSlice ? getSelectedTextInCard(selection, cardElement) : "";
-
-    // 3. 选区切片模式处理
+    // 2. 选区切片模式处理
     if (isSlice && selectedText) {
         const res = await executeSliceIngest({
             sourceBlockId,
@@ -144,10 +162,38 @@ export async function performMaterialIngest({
         showMsg(tipMsg);
         onShowSnackbar?.(tipMsg, undoRecord);
 
+        // 若原块已被全选抽空删除，执行增量淡出动画
+        if (res.wasDeleted) {
+            const removeTargetElement = sourceBlockElement || cardElement;
+            if (removeTargetElement?.classList?.add) {
+                removeTargetElement.classList.add("backlink-item-fadeout");
+                setTimeout(() => {
+                    if (typeof removeTargetElement.remove === "function") {
+                        removeTargetElement.remove();
+                    } else if (removeTargetElement.style) {
+                        removeTargetElement.style.display = "none";
+                    }
+                    if (cardElement && cardElement !== removeTargetElement) {
+                        const remainingBlock = cardElement.querySelector?.(".backlink-document-editor [data-node-id]");
+                        if (!remainingBlock && cardElement.classList?.add) {
+                            cardElement.classList.add("backlink-item-fadeout");
+                            setTimeout(() => {
+                                if (typeof cardElement.remove === "function") {
+                                    cardElement.remove();
+                                } else if (cardElement.style) {
+                                    cardElement.style.display = "none";
+                                }
+                            }, 200);
+                        }
+                    }
+                }, 300);
+            }
+        }
+
         return { success: true, mode: "slice", newBlockId: res.newBlockId };
     }
 
-    // 4. 整块物理搬移模式处理
+    // 3. 整块物理搬移模式处理
     // 探测标题级联子块
     const cascadeCheck = await checkHeadingCascade(
         sourceBlockId,
@@ -213,6 +259,32 @@ export async function performMaterialIngest({
         const moveTip = i18n?.moveSuccessTip || "已将整块迁移至正文";
         showMsg(moveTip);
         onShowSnackbar?.(moveTip, undoRecord);
+
+        // 卡片或局部块增量淡出动画
+        const removeTargetElement = sourceBlockElement || cardElement;
+        if (removeTargetElement?.classList?.add) {
+            removeTargetElement.classList.add("backlink-item-fadeout");
+            setTimeout(() => {
+                if (typeof removeTargetElement.remove === "function") {
+                    removeTargetElement.remove();
+                } else if (removeTargetElement.style) {
+                    removeTargetElement.style.display = "none";
+                }
+                if (cardElement && cardElement !== removeTargetElement) {
+                    const remainingBlock = cardElement.querySelector?.(".backlink-document-editor [data-node-id]");
+                    if (!remainingBlock && cardElement.classList?.add) {
+                        cardElement.classList.add("backlink-item-fadeout");
+                        setTimeout(() => {
+                            if (typeof cardElement.remove === "function") {
+                                cardElement.remove();
+                            } else if (cardElement.style) {
+                                cardElement.style.display = "none";
+                            }
+                        }, 200);
+                    }
+                }
+            }, 300);
+        }
 
         return { success: true, mode: "move", blockId: sourceBlockId };
     }

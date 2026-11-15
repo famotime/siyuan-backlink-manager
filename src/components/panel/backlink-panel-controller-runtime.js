@@ -112,21 +112,16 @@ export function createDocumentGroupRefreshTracker({
     detachDocumentGroupRefreshTracking(documentId);
 
     const contentElement = editor.protyle.contentElement;
-    const handleFocusOut = () => {
-      const focusBlockId = editor?.protyle?.block?.id || state.focusBlockId;
-      scheduleBacklinkDocumentGroupRefresh(documentId, 80, { focusBlockId });
-    };
+    // 为保持反链侧栏排版与滚动条稳定、杜绝失焦跳动，永久关闭 focusout 自动重排重绘；仅保留拖拽放开 (drop) 监听
     const handleDrop = () => {
       const focusBlockId = editor?.protyle?.block?.id || state.focusBlockId;
       scheduleBacklinkDocumentGroupRefresh(documentId, 0, { focusBlockId });
     };
 
-    contentElement.addEventListener("focusout", handleFocusOut);
     contentElement.addEventListener("drop", handleDrop);
 
     const detach = () => {
       clearBacklinkDocumentGroupRefreshTimeout(documentId);
-      contentElement.removeEventListener("focusout", handleFocusOut);
       contentElement.removeEventListener("drop", handleDrop);
       detachDocumentGroupRefreshTrackingMap.delete(documentId);
     };

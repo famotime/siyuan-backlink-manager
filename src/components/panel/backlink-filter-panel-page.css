@@ -393,7 +393,8 @@
 .backlink-panel__area .backlink-document-action-group {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    /* gap: 2px; */
+    /* margin-right: 2px; */
     flex-shrink: 0;
     opacity: 0;
     transition: opacity 0.15s ease-in-out;
@@ -410,12 +411,16 @@
     width: var(--bl-icon-size);
     height: var(--bl-icon-size);
     padding: calc((var(--bl-control-height) - var(--bl-icon-size)) / 2);
-    margin: calc((var(--bl-icon-size) - var(--bl-control-height)) / 2);
+    margin: calc((var(--bl-icon-size) - var(--bl-control-height)) / 2) 0;
     border-radius: var(--b3-border-radius);
     color: var(--b3-theme-on-surface);
     stroke: currentColor;
     fill: none !important;
     transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.backlink-panel__area .backlink-action-button.backlink-action-delete {
+    margin-left: 2px;
 }
 
 .backlink-panel__area .backlink-action-button:hover {
@@ -745,4 +750,10 @@
 .backlink-panel__area .backlink-results-panel__header {
     top: 0;
     z-index: 3;
+}
+
+.backlink-panel__area .backlink-item-fadeout {
+    opacity: 0 !important;
+    transition: opacity 0.25s ease-out !important;
+    pointer-events: none !important;
 }

@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-test("rendered backlink document editors attach focusout and drop handlers for local refresh", () => {
+test("rendered backlink document editors attach drop handler while permanently disabling focusout to keep sidebar layout stable", () => {
   const runtimeSource = readFileSync(
     new URL("../src/components/panel/backlink-panel-controller-runtime.js", import.meta.url),
     "utf8",
   );
 
   assert.match(runtimeSource, /function attachBacklinkDocumentGroupRefreshTracking\(/);
-  assert.match(runtimeSource, /contentElement\.addEventListener\("focusout", handleFocusOut\);/);
+  // 为杜绝侧栏失焦跳动并保持排版稳定，必须永久禁用 focusout 自动重排
+  assert.doesNotMatch(runtimeSource, /contentElement\.addEventListener\("focusout"/);
   assert.match(runtimeSource, /contentElement\.addEventListener\("drop", handleDrop\);/);
   assert.match(runtimeSource, /const focusBlockId = editor\?\.protyle\?\.block\?\.id \|\| state\.focusBlockId;/);
   assert.match(runtimeSource, /refreshBacklinkDocumentGroupDataById\(documentId,\s*\{\s*focusBlockId\s*\}\);/);

@@ -175,9 +175,10 @@ export const CUSTOM_ICON_MAP = {
         id: "iconBlIngest",
         source: `<symbol id="iconBlIngest" viewBox="0 0 24 24">
 <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<path d="M12 3v13"/>
-<polyline points="7 11 12 16 17 11"/>
-<path d="M4 20h16"/>
+<path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/>
+<polyline points="14 2 14 8 20 8"/>
+<path d="M2 15h10"/>
+<polyline points="9 12 12 15 9 18"/>
 </g>
 </symbol>`
     },

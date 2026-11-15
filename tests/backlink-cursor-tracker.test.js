@@ -11,6 +11,12 @@ import {
     bindProtyleSession,
     getBoundProtyleSession,
     resolveActiveLandingTarget,
+    isMainEditorElement,
+    trackSelectionToActiveCursor,
+    resolveCardSourceBlock,
+    setLastActiveCardCursor,
+    getLastActiveCardCursor,
+    clearLastActiveCardCursor,
 } from "../src/components/panel/backlink-cursor-tracker.js";
 
 // 辅助轻量 DOM 模拟节点工厂
@@ -281,7 +287,7 @@ test("resolveActiveLandingTarget prioritizes active cursor over layout tab and d
     assert.equal(target1?.blockId, "b-cursor-1");
     assert.equal(target1?.targetTitle, "光标文档");
 
-    // 2. 清除光标后，从 window.siyuan.layout.center 检索活跃 Tab
+    // 2. 清除光标后，未指定 defaultRootId 时，从 window.siyuan.layout.center 检索活跃 Tab
     clearLastActiveCursor();
     const mockWindow = {
         siyuan: {
@@ -312,14 +318,13 @@ test("resolveActiveLandingTarget prioritizes active cursor over layout tab and d
 
     const target2 = resolveActiveLandingTarget({
         windowRef: mockWindow,
-        defaultRootId: "doc-default",
     });
     assert.equal(target2?.rootId, "doc-tab-active");
     assert.equal(target2?.targetTitle, "当前活动页签");
 
-    // 3. 无光标且无活跃页签时，退化为默认 rootId
+    // 3. 显式指定 defaultRootId 时，优先锚定当前宿主文档
     const target3 = resolveActiveLandingTarget({
-        windowRef: {},
+        windowRef: mockWindow,
         defaultRootId: "doc-default",
         defaultTitle: "默认文档",
     });
@@ -329,4 +334,84 @@ test("resolveActiveLandingTarget prioritizes active cursor over layout tab and d
     // 4. 全空时返回 null
     const target4 = resolveActiveLandingTarget({ windowRef: {} });
     assert.equal(target4, null);
+});
+
+test("isMainEditorElement excludes backlink panel elements and includes protyle wysiwyg", () => {
+    const area = createMockElement({ classList: ["backlink-panel__area"] });
+    const cardInside = createMockElement({ classList: ["backlink-card"], parentElement: area });
+    const wysiwyg = createMockElement({ classList: ["protyle-wysiwyg"] });
+    const pInsideWysiwyg = createMockElement({ attributes: { "data-node-id": "p-1" }, parentElement: wysiwyg });
+
+    assert.equal(isMainEditorElement(cardInside), false);
+    assert.equal(isMainEditorElement(pInsideWysiwyg), true);
+    assert.equal(isMainEditorElement(null), false);
+});
+
+test("resolveCardSourceBlock accurately locates cursor block or selected block instead of hardcoding fallback link block", () => {
+    clearLastActiveCardCursor();
+
+    const card = createMockElement({ classList: ["backlink-card"] });
+    const docItem = createMockElement({
+        classList: ["b3-list-item", "list-item__document-name"],
+        attributes: { "data-node-id": "doc-1", "data-backlink-block-id": "link-block-0" },
+        parentElement: card,
+    });
+    const editor = createMockElement({ classList: ["backlink-document-editor"], parentElement: card });
+    const wysiwyg = createMockElement({ classList: ["protyle-wysiwyg"], parentElement: editor });
+    const p1Link = createMockElement({ attributes: { "data-node-id": "link-block-0" }, parentElement: wysiwyg });
+    const p2Context = createMockElement({ attributes: { "data-node-id": "context-block-2" }, parentElement: wysiwyg });
+    const p3Context = createMockElement({ attributes: { "data-node-id": "context-block-3" }, parentElement: wysiwyg });
+
+    // 1. 划选选区位于 context-block-3：应识别为切片模式，源块为 context-block-3
+    const sliceSelection = {
+        isCollapsed: false,
+        anchorNode: p3Context,
+        focusNode: p3Context,
+        toString: () => "划选的上下文文字",
+    };
+    const res1 = resolveCardSourceBlock({
+        cardElement: card,
+        selection: sliceSelection,
+        fallbackBlockId: "link-block-0",
+    });
+    assert.equal(res1.isSlice, true);
+    assert.equal(res1.sourceBlockId, "context-block-3");
+    assert.equal(res1.selectedText, "划选的上下文文字");
+    assert.equal(res1.sourceBlockElement, p3Context);
+
+    // 2. 光标折叠停留在 context-block-2：应识别为整块移动模式，源块为 context-block-2（绝不是 link-block-0）
+    const collapsedSelection = {
+        rangeCount: 1,
+        isCollapsed: true,
+        anchorNode: p2Context,
+        focusNode: p2Context,
+    };
+    const res2 = resolveCardSourceBlock({
+        cardElement: card,
+        selection: collapsedSelection,
+        fallbackBlockId: "link-block-0",
+    });
+    assert.equal(res2.isSlice, false);
+    assert.equal(res2.sourceBlockId, "context-block-2");
+    assert.equal(res2.sourceBlockElement, p2Context);
+
+    // 3. 通过 eventTarget 触发（如在 context-block-2 按快捷键）
+    const res3 = resolveCardSourceBlock({
+        cardElement: card,
+        selection: null,
+        eventTarget: p2Context,
+        fallbackBlockId: "link-block-0",
+    });
+    assert.equal(res3.isSlice, false);
+    assert.equal(res3.sourceBlockId, "context-block-2");
+
+    // 4. 无任何光标与选区：平滑兜底为 link-block-0
+    const res4 = resolveCardSourceBlock({
+        cardElement: card,
+        selection: null,
+        eventTarget: null,
+        fallbackBlockId: "link-block-0",
+    });
+    assert.equal(res4.isSlice, false);
+    assert.equal(res4.sourceBlockId, "link-block-0");
 });

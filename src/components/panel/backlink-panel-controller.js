@@ -165,7 +165,7 @@ export function createBacklinkPanelController(state) {
         const target = event.target;
         const documentLi =
           target?.closest?.(".list-item__document-name") ||
-          target?.closest?.(".backlink-card")?.previousElementSibling;
+          target?.closest?.(".backlink-card")?.querySelector?.(".list-item__document-name");
         const docId = documentLi?.getAttribute?.("data-node-id");
         if (docId) {
           const docGroup = state.backlinkDocumentGroupArray?.find(
@@ -174,7 +174,7 @@ export function createBacklinkPanelController(state) {
           if (docGroup) {
             event.preventDefault();
             event.stopPropagation();
-            handleIngestMaterial(docGroup, documentLi);
+            handleIngestMaterial(docGroup, documentLi, target);
           }
         }
       }
@@ -215,10 +215,11 @@ export function createBacklinkPanelController(state) {
     });
   }
 
-  function handleIngestMaterial(documentGroup, documentLiElement) {
+  function handleIngestMaterial(documentGroup, documentLiElement, eventTarget = null) {
     return performMaterialIngest({
       documentGroup,
       documentLiElement,
+      eventTarget,
       state,
       i18n: EnvConfig.ins.i18n,
       showMessageFn: typeof showMessage === "function" ? showMessage : null,
@@ -483,8 +484,8 @@ export function createBacklinkPanelController(state) {
       panelOpenActions.handleTargetBlockClick(event, blockId, rootId, blockType),
     onDeleteDocument: (documentGroup, documentLiElement) =>
       handleDeleteDocument(documentGroup, documentLiElement),
-    onIngestMaterial: (documentGroup, documentLiElement) =>
-      handleIngestMaterial(documentGroup, documentLiElement),
+    onIngestMaterial: (documentGroup, documentLiElement, eventTarget = null) =>
+      handleIngestMaterial(documentGroup, documentLiElement, eventTarget),
     showReferencedTargetBlock: () =>
       Boolean(SettingService.ins.SettingConfig?.showReferencedTargetBlock),
   });

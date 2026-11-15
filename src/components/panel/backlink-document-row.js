@@ -191,7 +191,7 @@ export function buildBacklinkDocumentListItemHtml({
 ${documentName}
 </span>
 <span class="backlink-document-action-group">
-<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "吸收素材至正文 (整块移动/划选提取)"}"><use xlink:href="#iconBlIngest"></use></svg>
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "移动内容至正文 (整块移动/划选切片)"}"><use xlink:href="#iconBlIngest"></use></svg>
 <svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${i18n?.deleteDocAria || "删除来源文档"}"><use xlink:href="#iconBlTrash"></use></svg>
 </span>
 <span class="backlink-document-nav-group">
@@ -435,7 +435,7 @@ export function createBacklinkDocumentListItemElement({
     ingestBtn.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      onIngestMaterial?.(documentGroup, documentLiElement);
+      onIngestMaterial?.(documentGroup, documentLiElement, event.target);
     });
   }
 

@@ -14,7 +14,7 @@ import { DockService } from "./service/plugin/DockServices";
 import { TopBarService } from "./service/plugin/TopBarService";
 import { TabService } from "./service/plugin/TabService";
 import { registerUndoCacheInvalidator } from "./service/backlink/time-capsule-undo-manager";
-import { setLastActiveCursor } from "./components/panel/backlink-cursor-tracker";
+import { setLastActiveCursor, trackSelectionToActiveCursor } from "./components/panel/backlink-cursor-tracker";
 import { logError } from "./utils/logger";
 
 
@@ -56,6 +56,13 @@ export default class PluginSample extends Plugin {
                 EnvConfig.ins.lastViewedDocId = e.detail.protyle.block.rootID;
             }
         })
+
+        // 全局监听主编辑区光标变动，高频捕获正文活动块
+        if (typeof document !== "undefined") {
+            document.addEventListener("selectionchange", () => {
+                trackSelectionToActiveCursor(window);
+            });
+        }
     }
 
 

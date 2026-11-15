@@ -2602,6 +2602,94 @@ test("verification sample 8: text display order matches original document order"
   assert.ok(visibleInDocOrder, "visible block order must match document order");
 });
 
+test("verification sample 9: backlink tab body never falls back to preview fragment reconstruction", () => {
+  const orderedBlocks = createDocumentBlocks([
+    { id: "block-1", type: "p", parent_id: "doc-a" },
+    { id: "block-focus", type: "p", parent_id: "doc-a" },
+    { id: "block-2", type: "p", parent_id: "doc-a" },
+  ]);
+
+  for (const level of ["core", "nearby", "extended"]) {
+    const window = buildBacklinkSourceWindow({
+      backlinkBlockNode: {
+        block: { id: "block-focus", root_id: "doc-a", parent_id: "doc-a", type: "p" },
+      },
+      orderedDocumentBlocks: orderedBlocks,
+      contextVisibilityLevel: level,
+    });
+
+    // 来源窗口的计划必须是基于真实原文块 ID 区间（bodyRange），绝不生成伪造的 markdown/html fragment 片段
+    assert.equal(typeof window.renderMode, "string");
+    assert.ok(Array.isArray(window.windowBlockIds), "windowBlockIds must be an array of block IDs");
+    assert.ok(window.windowBlockIds.length > 0, "windowBlockIds must not be empty");
+    assert.equal(window.previewFragments, undefined, "must not contain previewFragments");
+    assert.equal(window.previewSequence, undefined, "must not contain previewSequence");
+    assert.equal(window.syntheticMarkdown, undefined, "must not contain syntheticMarkdown");
+  }
+});
+
+test("buildBacklinkSourceWindow uses the nearest quote block container when no headings exist in extended mode", () => {
+  const orderedBlocks = createDocumentBlocks([
+    { id: "para-outside-1", type: "p", parent_id: "doc-a" },
+    { id: "quote-root", type: "b", parent_id: "doc-a" },
+    { id: "block-focus", type: "p", parent_id: "quote-root" },
+    { id: "para-inside-2", type: "p", parent_id: "quote-root" },
+    { id: "para-outside-2", type: "p", parent_id: "doc-a" },
+  ]);
+
+  const sourceWindow = buildBacklinkSourceWindow({
+    backlinkBlockNode: {
+      block: {
+        id: "block-focus",
+        root_id: "doc-a",
+        parent_id: "quote-root",
+        type: "p",
+      },
+    },
+    orderedDocumentBlocks: orderedBlocks,
+    contextVisibilityLevel: "extended",
+  });
+
+  assert.deepEqual(sourceWindow.windowBlockIds, [
+    "quote-root",
+    "block-focus",
+    "para-inside-2",
+  ]);
+  assert.equal(sourceWindow.startBlockId, "quote-root");
+  assert.equal(sourceWindow.endBlockId, "para-inside-2");
+});
+
+test("buildBacklinkSourceWindow uses the nearest super block container when no headings exist in extended mode", () => {
+  const orderedBlocks = createDocumentBlocks([
+    { id: "para-outside-1", type: "p", parent_id: "doc-a" },
+    { id: "super-root", type: "s", parent_id: "doc-a" },
+    { id: "block-focus", type: "p", parent_id: "super-root" },
+    { id: "para-inside-2", type: "p", parent_id: "super-root" },
+    { id: "para-outside-2", type: "p", parent_id: "doc-a" },
+  ]);
+
+  const sourceWindow = buildBacklinkSourceWindow({
+    backlinkBlockNode: {
+      block: {
+        id: "block-focus",
+        root_id: "doc-a",
+        parent_id: "super-root",
+        type: "p",
+      },
+    },
+    orderedDocumentBlocks: orderedBlocks,
+    contextVisibilityLevel: "extended",
+  });
+
+  assert.deepEqual(sourceWindow.windowBlockIds, [
+    "super-root",
+    "block-focus",
+    "para-inside-2",
+  ]);
+  assert.equal(sourceWindow.startBlockId, "super-root");
+  assert.equal(sourceWindow.endBlockId, "para-inside-2");
+});
+
 test("generateBacklinkSourceWindowBlockArraySql projects minimal necessary columns without SELECT *", () => {
   assert.equal(generateBacklinkSourceWindowBlockArraySql([]), "");
   assert.equal(generateBacklinkSourceWindowBlockArraySql(null), "");

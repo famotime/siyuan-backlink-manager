@@ -184,7 +184,12 @@ export function findFirstHeadingIndex(orderedDocumentBlocks = []) {
 }
 
 export function isStructuralContainerBlock(block = {}) {
-  return block?.type === "l" || block?.type === "i";
+  return (
+    block?.type === "l" ||
+    block?.type === "i" ||
+    block?.type === "b" ||
+    block?.type === "s"
+  );
 }
 
 export function resolveTopLevelStructuralContainerBlockId(

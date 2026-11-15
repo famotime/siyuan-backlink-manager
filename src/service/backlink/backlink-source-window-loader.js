@@ -23,7 +23,7 @@ export function generateBacklinkSourceWindowBlockArraySql(rootIdArray = []) {
   }
 
   const rootIdListSql = rootIdArray.map((rootId) => `'${rootId}'`).join(", ");
-  return `SELECT * FROM blocks WHERE root_id IN (${rootIdListSql}) AND type != 'd' LIMIT 999999999;`;
+  return `SELECT id, root_id, parent_id, type, subtype, content, sort FROM blocks WHERE root_id IN (${rootIdListSql}) AND type != 'd' LIMIT 999999999;`;
 }
 
 /**

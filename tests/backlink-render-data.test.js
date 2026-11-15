@@ -5,6 +5,7 @@ import {
   buildBacklinkContextBudgetHint,
   buildBacklinkVisibleSourceSummary,
   buildLegacyBacklinkSearchText,
+  getBacklinkDocByApiOrCache,
   getBatchBacklinkDoc,
   isBacklinkBlockValid,
 } from "../src/service/backlink/backlink-render-data.js";
@@ -412,5 +413,44 @@ test("getBatchBacklinkDoc falls back defId to curRootId when definition block in
   assert.equal(requestedQueries[0].defId, "doc-root-123");
   assert.equal(requestedQueries[0].refTreeId, "ref-doc-1");
   assert.equal(result.backlinks.length, 1);
+});
+
+test("getBacklinkDocByApiOrCache caches API result when cacheExpirationTime > 0 by default", async () => {
+  const cachedData = [];
+  const mockCacheManager = {
+    ins: {
+      getBacklinkDocApiData: () => null,
+      setBacklinkDocApiData: (defId, refTreeId, keyword, backlinks, ttl) => {
+        cachedData.push({ defId, refTreeId, keyword, backlinks, ttl });
+      },
+    },
+  };
+  const mockSettingService = {
+    ins: {
+      SettingConfig: {
+        cacheAfterResponseMs: -1, // 默认未设耗时门槛
+        cacheExpirationTime: 300,  // 默认有效缓存时间
+      },
+    },
+  };
+
+  const res = await getBacklinkDocByApiOrCache(
+    "root-a",
+    "def-a",
+    "ref-tree-a",
+    "",
+    false,
+    {
+      CacheManager: mockCacheManager,
+      SettingService: mockSettingService,
+      getBacklinkDoc: async () => ({ backlinks: [{ id: "b-1" }] }),
+    },
+  );
+
+  assert.equal(res.usedCache, false);
+  assert.equal(res.backlinks.length, 1);
+  assert.equal(cachedData.length, 1);
+  assert.equal(cachedData[0].defId, "def-a");
+  assert.equal(cachedData[0].ttl, 300);
 });
 

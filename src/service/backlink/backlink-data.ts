@@ -332,9 +332,11 @@ export async function getBacklinkPanelData(
     let cacheAfterResponseMs = SettingService.ins.SettingConfig.cacheAfterResponseMs;
     let cacheExpirationTime = SettingService.ins.SettingConfig.cacheExpirationTime;
 
-    if (cacheAfterResponseMs >= 0
-        && cacheExpirationTime >= 0
-        && executionTime > cacheAfterResponseMs) {
+    const shouldCache =
+        cacheExpirationTime > 0 &&
+        (cacheAfterResponseMs < 0 || executionTime > cacheAfterResponseMs);
+
+    if (shouldCache) {
         CacheManager.ins.setBacklinkPanelBaseData(rootId, backlinkPanelData, cacheExpirationTime);
     }
 

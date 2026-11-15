@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   attachBacklinkSourceWindows,
   buildBacklinkSourceWindow,
+  generateBacklinkSourceWindowBlockArraySql,
   getBacklinkSourceWindowBodyRange,
   getBacklinkSourceWindowCandidateBlockIds,
   getBacklinkSourceWindowCollapsedBlockIds,
@@ -2568,4 +2569,13 @@ test("verification sample 8: text display order matches original document order"
     return orderedDocIds.indexOf(id) > orderedDocIds.indexOf(arr[i - 1]);
   });
   assert.ok(visibleInDocOrder, "visible block order must match document order");
+});
+
+test("generateBacklinkSourceWindowBlockArraySql projects minimal necessary columns without SELECT *", () => {
+  assert.equal(generateBacklinkSourceWindowBlockArraySql([]), "");
+  assert.equal(generateBacklinkSourceWindowBlockArraySql(null), "");
+
+  const sql = generateBacklinkSourceWindowBlockArraySql(["doc-1", "doc-2"]);
+  assert.match(sql, /^SELECT id, root_id, parent_id, type, subtype, content, sort FROM blocks WHERE root_id IN \('doc-1', 'doc-2'\) AND type != 'd' LIMIT 999999999;$/);
+  assert.doesNotMatch(sql, /SELECT \*/);
 });

@@ -139,11 +139,11 @@ export async function getBacklinkDocByApiOrCache(
   const cacheAfterResponseMs = SettingService.ins.SettingConfig.cacheAfterResponseMs;
   const cacheExpirationTime = SettingService.ins.SettingConfig.cacheExpirationTime;
 
-  if (
-    cacheAfterResponseMs >= 0 &&
-    cacheExpirationTime >= 0 &&
-    executionTime > cacheAfterResponseMs
-  ) {
+  const shouldCache =
+    cacheExpirationTime > 0 &&
+    (cacheAfterResponseMs < 0 || executionTime > cacheAfterResponseMs);
+
+  if (shouldCache) {
     CacheManager.ins.setBacklinkDocApiData(
       defId,
       refTreeId,

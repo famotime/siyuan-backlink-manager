@@ -53,6 +53,16 @@ docs/                              Product and maintenance docs
   Backlink-result child component for header controls, pagination, and the Protyle host list container.
 - `src/components/panel/backlink-document-interaction.js`
   Click-action routing and Protyle render option selection.
+- `src/components/panel/backlink-cursor-tracker.js`
+  Cursor and selection tracking subdomain: provides `mousedown.preventDefault` focus lock, validates card-contained selections, manages split-screen session references, and performs selective AST container escaping for tables/codeblocks.
+- `src/components/panel/backlink-panel-controller-ingest.js`
+  Ingest interaction subdomain: handles action button clicks and `Ctrl+Enter` keybinding, orchestrates dual-mode execution (slice vs move), heading cascade checks, and undo notifications.
+- `src/components/panel/backlink-undo-snackbar.svelte`
+  Dynamic countdown undo snackbar component with progress bar and undo trigger.
+- `src/components/panel/backlink-cascade-confirm-dialog.svelte`
+  Heading cascade move warning modal that intercepts multi-child moves and offers extract-title-only fallback.
+- `src/components/panel/backlink-landing-popover.svelte`
+  Lightweight target landing position selector for split-screen and lost-cursor workflows.
 - `src/components/panel/backlink-document-navigation.js`
   Grouping backlinks by document and cyclic in-document navigation.
 - `src/components/panel/backlink-document-row.js`
@@ -83,6 +93,11 @@ docs/                              Product and maintenance docs
   Shared panel CSS extracted from the Svelte shell so child components can reuse the same presentation.
 
 ### Backlink Data Layer
+
+- `src/service/backlink/backlink-ingest-service.ts`
+  Core material ingestion and physical block refactoring service: handles Markdown syntax boundary alignment (snap-to-boundary), IAL retention, full-selection empty block downgrades, heading cascade detection, cryptographic/read-only security guards, and atomic transaction execution.
+- `src/service/backlink/time-capsule-undo-manager.ts`
+  Time-capsule undo manager: maintains in-memory and sessionStorage transaction stacks, performs dirty-check protection by comparing block `updated` timestamps, and dispatches reverse rollback operations with debounced cache invalidation.
 
 - `src/service/backlink/backlink-data.ts`
   Main orchestration entry for backlink panel data and render data, now reduced below 500 lines and focused on public orchestration only. The fetch-stage dependency wiring is shared by the first-render and turn-page paths via `createBacklinkFetchStageDeps`.
@@ -168,6 +183,11 @@ Current automated tests are in `tests/` and cover:
 - editor-title-icon menu handlers
 - document-bottom host lifecycle and focus-sync guards
 - setting config resolution helpers
+- cursor tracking, selection boundary containment, and container escaping
+- slice diff calculation, Markdown syntax boundary alignment, and ingest transactions
+- time-capsule undo manager, dirty checks, and reverse rollbacks
+- cache manager debounce invalidation
+- ingest controller dual-mode interactions and keybindings
 
 Run the suite with:
 

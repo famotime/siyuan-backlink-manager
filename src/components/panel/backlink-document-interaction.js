@@ -58,7 +58,7 @@ export function getBacklinkDocumentOpenArea({
 export function shouldHandleBacklinkDocumentClick({
   targetRole = "other",
 } = {}) {
-  return targetRole !== "toggle" && targetRole !== "delete";
+  return targetRole !== "toggle" && targetRole !== "delete" && targetRole !== "ingest";
 }
 
 function getBacklinkSourceWindowRenderMode(
@@ -186,6 +186,10 @@ export function getBacklinkDocumentTargetRole(target) {
 
   if (target.closest(".backlink-action-delete")) {
     return "delete";
+  }
+
+  if (target.closest(".backlink-action-ingest") || target.closest('[data-action="ingest"]')) {
+    return "ingest";
   }
 
   if (target.closest(".b3-list-item__text")) {

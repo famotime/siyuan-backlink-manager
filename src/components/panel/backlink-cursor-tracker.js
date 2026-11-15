@@ -165,14 +165,12 @@ export function getBoundProtyleSession(key) {
  * 解析当前可用的落点目标信息
  * 优先级：记录的高频活跃光标 -> 绑定的会话 -> 思源主布局活跃 Tab -> 默认文档根节点
  * @param {Object} [options]
- * @param {Document} [options.documentRef]
  * @param {Window} [options.windowRef]
  * @param {string} [options.defaultRootId] 底部面板绑定的默认宿主文档 ID
  * @param {string} [options.defaultTitle]
  * @returns {{ rootId: string, blockId: string, targetTitle: string, protyle: any } | null}
  */
 export function resolveActiveLandingTarget({
-    documentRef = globalThis.document,
     windowRef = globalThis.window,
     defaultRootId = "",
     defaultTitle = "",
@@ -188,8 +186,10 @@ export function resolveActiveLandingTarget({
     }
 
     // 2. 从思源主工作区布局模型中检索当前活跃 Tab
-    const center = windowRef?.siyuan?.layout?.center;
+    const siyuanApp = /** @type {any} */ (windowRef)?.siyuan;
+    const center = siyuanApp?.layout?.center;
     if (center) {
+        /** @type {any} */
         let activeTab = null;
         const findActiveTab = (node) => {
             if (!node || activeTab) return;

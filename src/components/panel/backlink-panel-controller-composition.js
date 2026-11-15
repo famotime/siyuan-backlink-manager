@@ -50,6 +50,7 @@ export function createBacklinkPanelRenderBindings({
   navigateBacklinkBreadcrumb,
   handleTargetBlockClick,
   onDeleteDocument = null,
+  onIngestMaterial = null,
   showReferencedTargetBlock = () => false,
 } = {}) {
   function renderBacklinkDocumentGroup(
@@ -188,6 +189,7 @@ export function createBacklinkPanelRenderBindings({
             onBreadcrumbNavigate: navigateBacklinkBreadcrumb,
             onTargetBlockClick: handleTargetBlockClick,
             onDeleteDocument,
+            onIngestMaterial,
           }),
         renderDocumentGroup: renderBacklinkDocumentGroup,
       },

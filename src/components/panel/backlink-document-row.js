@@ -191,6 +191,7 @@ export function buildBacklinkDocumentListItemHtml({
 ${documentName}
 </span>
 <span class="backlink-document-action-group">
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "吸收素材至正文 (整块移动/划选提取)"}"><use xlink:href="#iconBlIngest"></use></svg>
 <svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${i18n?.deleteDocAria || "删除来源文档"}"><use xlink:href="#iconBlTrash"></use></svg>
 </span>
 <span class="backlink-document-nav-group">
@@ -373,6 +374,7 @@ export function createBacklinkDocumentListItemElement({
   onBreadcrumbNavigate,
   onTargetBlockClick,
   onDeleteDocument,
+  onIngestMaterial,
 } = {}) {
   if (!documentGroup || !documentRef?.createElement) {
     return null;
@@ -423,6 +425,19 @@ export function createBacklinkDocumentListItemElement({
       event.stopPropagation();
       onDeleteDocument?.(documentGroup, documentLiElement);
     });
+
+  const ingestBtn = documentLiElement.querySelector(".backlink-action-ingest");
+  if (ingestBtn) {
+    ingestBtn.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    ingestBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onIngestMaterial?.(documentGroup, documentLiElement);
+    });
+  }
 
   documentLiElement.addEventListener("mousedown", (event) => {
     if (event.button !== 1) {

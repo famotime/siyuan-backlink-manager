@@ -7,6 +7,10 @@
     } from "./backlink-document-view-state.js";
     import { createBacklinkPanelController } from "./backlink-panel-controller.js";
     import BacklinkResultsPanel from "./backlink-results-panel.svelte";
+    import BacklinkUndoSnackbar from "./backlink-undo-snackbar.svelte";
+    import BacklinkCascadeConfirmDialog from "./backlink-cascade-confirm-dialog.svelte";
+    import { timeCapsuleUndoManager } from "@/service/backlink/time-capsule-undo-manager";
+    import { showMessage } from "siyuan";
     import "./backlink-filter-panel-page.css";
 
     export let rootId: string;
@@ -36,6 +40,13 @@
     let backlinkGlobalContextVisibilityLevel =
         backlinkDocumentViewState.globalContextVisibilityLevel;
     let unsubscribeSetting: (() => void) | null = null;
+
+    let snackbarVisible: boolean = false;
+    let snackbarMessage: string = "";
+    let cascadeDialogVisible: boolean = false;
+    let cascadeHeadingTitle: string = "";
+    let cascadeChildrenCount: number = 0;
+    let cascadeDialogCallbacks: { onConfirmCascade?: () => void; onExtractTitleOnly?: () => void } = {};
 
     // 响应式桥接说明：下方 state 对象的 setter 会被 Svelte 编译为 $$invalidate，
     // 但仅当对应变量被模板或响应式语句引用时才真正触发 UI 更新（如 rootId / queryParams）；
@@ -170,6 +181,19 @@
         set showReferencedTargetBlock(value) {
             showReferencedTargetBlock = value;
         },
+        onShowSnackbar(message: string) {
+            snackbarMessage = message;
+            snackbarVisible = true;
+        },
+        onShowCascadeDialog(payload: any) {
+            cascadeHeadingTitle = payload.headingTitle || "";
+            cascadeChildrenCount = payload.childrenCount || 0;
+            cascadeDialogCallbacks = {
+                onConfirmCascade: payload.onConfirmCascade,
+                onExtractTitleOnly: payload.onExtractTitleOnly,
+            };
+            cascadeDialogVisible = true;
+        },
     };
 
     const controller = createBacklinkPanelController(state);
@@ -239,5 +263,33 @@
         expandAllBacklinkListItemNode={controller.expandAllBacklinkListItemNode}
         collapseAllBacklinkDocument={controller.collapseAllBacklinkDocument}
         collapseAllBacklinkListItemNode={controller.collapseAllBacklinkListItemNode}
+    />
+
+    <BacklinkUndoSnackbar
+        bind:visible={snackbarVisible}
+        message={snackbarMessage}
+        on:undo={async () => {
+            const res = await timeCapsuleUndoManager.undoLatest();
+            if (res.success) {
+                showMessage("已撤销素材吸收，原块已恢复");
+                controller.refreshBacklinkPanelToCurrentMainDocument();
+            } else if (res.isDirty) {
+                showMessage("目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
+            } else {
+                showMessage(res.errorMessage || "撤销失败");
+            }
+        }}
+    />
+
+    <BacklinkCascadeConfirmDialog
+        bind:visible={cascadeDialogVisible}
+        headingTitle={cascadeHeadingTitle}
+        childrenCount={cascadeChildrenCount}
+        on:confirmCascade={() => {
+            cascadeDialogCallbacks.onConfirmCascade?.();
+        }}
+        on:extractTitleOnly={() => {
+            cascadeDialogCallbacks.onExtractTitleOnly?.();
+        }}
     />
 </div>

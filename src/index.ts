@@ -5,6 +5,7 @@ import "@/index.scss";
 
 
 import { EnvConfig } from "./config/EnvConfig";
+import { CacheManager } from "./config/CacheManager";
 import { CUSTOM_ICON_MAP } from "./models/icon-constant";
 import { SettingService, STORAGE_NAME } from "./service/setting/SettingService";
 import { openSettingsDialog } from "./components/setting/setting-util";
@@ -12,6 +13,8 @@ import { DocumentService } from "./service/plugin/DocumentService";
 import { DockService } from "./service/plugin/DockServices";
 import { TopBarService } from "./service/plugin/TopBarService";
 import { TabService } from "./service/plugin/TabService";
+import { registerUndoCacheInvalidator } from "./service/backlink/time-capsule-undo-manager";
+import { setLastActiveCursor } from "./components/panel/backlink-cursor-tracker";
 import { logError } from "./utils/logger";
 
 
@@ -26,6 +29,9 @@ export default class PluginSample extends Plugin {
         TopBarService.ins.init();
         DocumentService.ins.init();
 
+        registerUndoCacheInvalidator((rootId: string) => {
+            CacheManager.ins.invalidateDocumentBacklinkCaches(rootId);
+        });
 
         // 图标的制作参见帮助文档
         for (const key in CUSTOM_ICON_MAP) {
@@ -36,7 +42,14 @@ export default class PluginSample extends Plugin {
         }
 
         this.eventBus.on('switch-protyle', (e: any) => {
-            EnvConfig.ins.lastViewedDocId = e.detail.protyle.block.rootID;
+            const rootID = e.detail?.protyle?.block?.rootID;
+            EnvConfig.ins.lastViewedDocId = rootID;
+            if (rootID) {
+                setLastActiveCursor({
+                    rootId: rootID,
+                    protyle: e.detail?.protyle,
+                });
+            }
         })
         this.eventBus.on('loaded-protyle-static', (e: any) => {
             if (EnvConfig.ins.isMobile && !EnvConfig.ins.lastViewedDocId) {

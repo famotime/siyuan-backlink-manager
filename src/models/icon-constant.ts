@@ -171,6 +171,16 @@ export const CUSTOM_ICON_MAP = {
 </g>
 </symbol>`
     },
+    BlIngest: {
+        id: "iconBlIngest",
+        source: `<symbol id="iconBlIngest" viewBox="0 0 24 24">
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3v13"/>
+<polyline points="7 11 12 16 17 11"/>
+<path d="M4 20h16"/>
+</g>
+</symbol>`
+    },
     Trashcan: {
         id: "iconTrashcan",
         source: `<symbol id="iconTrashcan" viewBox="0 0 24 24">

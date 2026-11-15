@@ -29,6 +29,7 @@ import {
   requestDeleteSourceDocument,
   performOptimisticDocumentRemoval,
 } from "./backlink-document-deletion.js";
+import { performMaterialIngest } from "./backlink-panel-controller-ingest.js";
 import {
   getCyclicBacklinkIndex,
   groupBacklinksByDocument,
@@ -159,6 +160,26 @@ export function createBacklinkPanelController(state) {
       }
     });
 
+    state.backlinkULElement.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        const target = event.target;
+        const documentLi =
+          target?.closest?.(".list-item__document-name") ||
+          target?.closest?.(".backlink-card")?.previousElementSibling;
+        const docId = documentLi?.getAttribute?.("data-node-id");
+        if (docId) {
+          const docGroup = state.backlinkDocumentGroupArray?.find(
+            (g) => g.documentId === docId
+          );
+          if (docGroup) {
+            event.preventDefault();
+            event.stopPropagation();
+            handleIngestMaterial(docGroup, documentLi);
+          }
+        }
+      }
+    });
+
     if (!detachDocumentInteractionTracking) {
       detachDocumentInteractionTracking = attachDocumentInteractionTracking();
     }
@@ -190,6 +211,26 @@ export function createBacklinkPanelController(state) {
           detachDocumentGroupRefreshTracking,
           backlinkULElement: state.backlinkULElement,
         });
+      },
+    });
+  }
+
+  function handleIngestMaterial(documentGroup, documentLiElement) {
+    return performMaterialIngest({
+      documentGroup,
+      documentLiElement,
+      state,
+      i18n: EnvConfig.ins.i18n,
+      showMessageFn: typeof showMessage === "function" ? showMessage : null,
+      onShowSnackbar: (message, undoRecord) => {
+        if (state.onShowSnackbar) {
+          state.onShowSnackbar(message, undoRecord);
+        }
+      },
+      onShowCascadeDialog: (dialogPayload) => {
+        if (state.onShowCascadeDialog) {
+          state.onShowCascadeDialog(dialogPayload);
+        }
       },
     });
   }
@@ -442,6 +483,8 @@ export function createBacklinkPanelController(state) {
       panelOpenActions.handleTargetBlockClick(event, blockId, rootId, blockType),
     onDeleteDocument: (documentGroup, documentLiElement) =>
       handleDeleteDocument(documentGroup, documentLiElement),
+    onIngestMaterial: (documentGroup, documentLiElement) =>
+      handleIngestMaterial(documentGroup, documentLiElement),
     showReferencedTargetBlock: () =>
       Boolean(SettingService.ins.SettingConfig?.showReferencedTargetBlock),
   });

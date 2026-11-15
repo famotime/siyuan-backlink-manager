@@ -67,6 +67,7 @@ import {
 import {
   applyCreatedBacklinkProtyleState,
   batchRenderBacklinkDocumentGroups,
+  clearBacklinkCardObserver,
   renderBacklinkDocumentGroup as renderBacklinkDocumentGroupByHelper,
   syncBacklinkDocumentProtyleState,
 } from "./backlink-protyle-rendering.js";
@@ -265,6 +266,10 @@ export function createBacklinkPanelController(state) {
     documentLiElement
       .querySelector(".b3-list-item__arrow")
       ?.classList.add("b3-list-item__arrow--open");
+    const existingEditor = editorRegistry.getEditorByDocumentId(documentId);
+    if (!existingEditor) {
+      refreshBacklinkDocumentGroupById(documentId);
+    }
   }
 
   function collapseBacklinkDocument(documentLiElement) {
@@ -386,6 +391,7 @@ export function createBacklinkPanelController(state) {
   }
 
   function clearBacklinkProtyleList() {
+    clearBacklinkCardObserver();
     const editors = getEditors();
     detachAllDocumentGroupRefreshTracking();
     if (isArrayNotEmpty(editors)) {

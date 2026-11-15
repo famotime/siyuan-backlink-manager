@@ -39,6 +39,15 @@ export function syncBacklinkDocumentProtyleState(editor, deps) {
   );
 }
 
+let currentCardObserver = null;
+
+export function clearBacklinkCardObserver() {
+  if (currentCardObserver) {
+    currentCardObserver.disconnect();
+    currentCardObserver = null;
+  }
+}
+
 export function batchRenderBacklinkDocumentGroups({
   backlinkDocumentArray = [],
   backlinkDataArray = [],
@@ -53,7 +62,11 @@ export function batchRenderBacklinkDocumentGroups({
     emptyContentText = "",
     createDocumentListItemElement,
     renderDocumentGroup,
+    backlinkDocumentFoldMap = null,
+    IntersectionObserverCtor = globalThis.IntersectionObserver,
   } = deps;
+
+  clearBacklinkCardObserver();
 
   const backlinkDocumentGroupArray = groupBacklinksByDocument(
     backlinkDocumentArray,
@@ -68,6 +81,34 @@ export function batchRenderBacklinkDocumentGroups({
     pElement.innerText = emptyContentText;
     backlinkULElement.append(pElement);
     return backlinkDocumentGroupArray;
+  }
+
+  // 视口懒加载调度：支持 IntersectionObserver 时，视口外卡片延迟挂载 Protyle，大幅降低首屏卡顿
+  const canUseObserver = typeof IntersectionObserverCtor === "function";
+  let observer = null;
+  const pendingLazyRenderMap = new Map();
+
+  if (canUseObserver) {
+    try {
+      observer = new IntersectionObserverCtor((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const renderFn = pendingLazyRenderMap.get(entry.target);
+            if (renderFn) {
+              pendingLazyRenderMap.delete(entry.target);
+              observer.unobserve(entry.target);
+              renderFn();
+            }
+          }
+        }
+      }, {
+        root: backlinkULElement?.closest?.(".sy__backlink") || null,
+        rootMargin: "200px 0px",
+      });
+      currentCardObserver = observer;
+    } catch {
+      observer = null;
+    }
   }
 
   for (const documentGroup of backlinkDocumentGroupArray) {
@@ -97,7 +138,26 @@ export function batchRenderBacklinkDocumentGroups({
 
     cardElement.append?.(bodyElement);
     backlinkULElement.append(cardElement);
-    renderDocumentGroup(documentGroup, documentLiElement, editorElement);
+
+    const isFolded = backlinkDocumentFoldMap?.get?.(documentGroup.documentId) === true;
+    if (isFolded) {
+      bodyElement.classList?.add?.("fn__none");
+      documentLiElement?.classList?.add?.("backlink-hide");
+      documentLiElement
+        ?.querySelector?.(".b3-list-item__arrow")
+        ?.classList?.remove?.("b3-list-item__arrow--open");
+      // 折叠状态不挂载 Protyle，等待展开时按需挂载
+      continue;
+    }
+
+    if (observer && typeof observer.observe === "function") {
+      pendingLazyRenderMap.set(cardElement, () => {
+        renderDocumentGroup(documentGroup, documentLiElement, editorElement);
+      });
+      observer.observe(cardElement);
+    } else {
+      renderDocumentGroup(documentGroup, documentLiElement, editorElement);
+    }
   }
   return backlinkDocumentGroupArray;
 }

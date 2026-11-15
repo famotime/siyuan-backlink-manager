@@ -169,6 +169,7 @@ export function createBacklinkPanelRenderBindings({
         isArrayEmpty,
         documentRef,
         emptyContentText,
+        backlinkDocumentFoldMap: state.backlinkDocumentFoldMap,
         createDocumentListItemElement: (documentGroup, wrapper) =>
           createBacklinkDocumentListItemElement({
             documentGroup,

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   applyCreatedBacklinkProtyleState,
   batchRenderBacklinkDocumentGroups,
+  clearBacklinkCardObserver,
   renderBacklinkDocumentGroup,
   syncBacklinkDocumentProtyleState,
 } from "../src/components/panel/backlink-protyle-rendering.js";
@@ -901,4 +902,183 @@ test("applyCreatedBacklinkProtyleState skips related list filtering for nearby l
     "highlight",
     "touchend",
   ]);
+});
+
+test("batchRenderBacklinkDocumentGroups skips rendering Protyle for folded documents", () => {
+  const renderedGroups = [];
+  const backlinkDocumentFoldMap = new Map([["doc-folded", true]]);
+  const appendedNodes = [];
+
+  function makeMockElement(tag) {
+    const classSet = new Set();
+    const attrs = new Map();
+    const children = [];
+    return {
+      tag,
+      classList: {
+        add(...cls) {
+          cls.forEach((c) => classSet.add(c));
+        },
+        remove(...cls) {
+          cls.forEach((c) => classSet.delete(c));
+        },
+        contains(c) {
+          return classSet.has(c);
+        },
+      },
+      setAttribute(k, v) {
+        attrs.set(k, v);
+      },
+      getAttribute(k) {
+        return attrs.get(k);
+      },
+      append(child) {
+        children.push(child);
+      },
+      querySelector() {
+        return null;
+      },
+      style: {},
+    };
+  }
+
+  batchRenderBacklinkDocumentGroups({
+    backlinkDocumentArray: [{ id: "doc-folded" }, { id: "doc-expanded" }],
+    backlinkDataArray: [
+      { backlinkBlock: { id: "b-1", root_id: "doc-folded" } },
+      { backlinkBlock: { id: "b-2", root_id: "doc-expanded" } },
+    ],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkULElement: {
+      append(node) {
+        appendedNodes.push(node);
+      },
+      closest() {
+        return null;
+      },
+    },
+    deps: {
+      groupBacklinksByDocument: () => [
+        { documentId: "doc-folded", activeBacklink: { backlinkBlock: { id: "b-1" } } },
+        { documentId: "doc-expanded", activeBacklink: { backlinkBlock: { id: "b-2" } } },
+      ],
+      isArrayEmpty: (arr) => !arr || arr.length === 0,
+      emptyContentText: "empty",
+      documentRef: {
+        createElement(tag) {
+          return makeMockElement(tag);
+        },
+      },
+      createDocumentListItemElement: () => makeMockElement("div"),
+      renderDocumentGroup: (group) => {
+        renderedGroups.push(group.documentId);
+      },
+      backlinkDocumentFoldMap,
+      IntersectionObserverCtor: null,
+    },
+  });
+
+  // 折叠的 doc-folded 不渲染 Protyle，展开的 doc-expanded 正常渲染
+  assert.deepEqual(renderedGroups, ["doc-expanded"]);
+  assert.equal(appendedNodes.length, 2);
+});
+
+test("batchRenderBacklinkDocumentGroups defers Protyle mounting until cards intersect viewport", () => {
+  const renderedGroups = [];
+  const observedTargets = [];
+  const unobservedTargets = [];
+  let triggerIntersect = null;
+
+  class MockIntersectionObserver {
+    constructor(callback) {
+      triggerIntersect = callback;
+    }
+    observe(target) {
+      observedTargets.push(target);
+    }
+    unobserve(target) {
+      unobservedTargets.push(target);
+    }
+    disconnect() {}
+  }
+
+  function makeMockElement(tag) {
+    const classSet = new Set();
+    const attrs = new Map();
+    const children = [];
+    return {
+      tag,
+      classList: {
+        add(...cls) {
+          cls.forEach((c) => classSet.add(c));
+        },
+        remove(...cls) {
+          cls.forEach((c) => classSet.delete(c));
+        },
+        contains(c) {
+          return classSet.has(c);
+        },
+      },
+      setAttribute(k, v) {
+        attrs.set(k, v);
+      },
+      getAttribute(k) {
+        return attrs.get(k);
+      },
+      append(child) {
+        children.push(child);
+      },
+      querySelector() {
+        return null;
+      },
+      style: {},
+    };
+  }
+
+  batchRenderBacklinkDocumentGroups({
+    backlinkDocumentArray: [{ id: "doc-1" }, { id: "doc-2" }],
+    backlinkDataArray: [
+      { backlinkBlock: { id: "b-1", root_id: "doc-1" } },
+      { backlinkBlock: { id: "b-2", root_id: "doc-2" } },
+    ],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkULElement: {
+      append() {},
+      closest() {
+        return null;
+      },
+    },
+    deps: {
+      groupBacklinksByDocument: () => [
+        { documentId: "doc-1", activeBacklink: { backlinkBlock: { id: "b-1" } } },
+        { documentId: "doc-2", activeBacklink: { backlinkBlock: { id: "b-2" } } },
+      ],
+      isArrayEmpty: (arr) => !arr || arr.length === 0,
+      emptyContentText: "empty",
+      documentRef: {
+        createElement(tag) {
+          return makeMockElement(tag);
+        },
+      },
+      createDocumentListItemElement: () => makeMockElement("div"),
+      renderDocumentGroup: (group) => {
+        renderedGroups.push(group.documentId);
+      },
+      backlinkDocumentFoldMap: new Map(),
+      IntersectionObserverCtor: MockIntersectionObserver,
+    },
+  });
+
+  // 观察器已挂上，但尚未进入视口，不应立即渲染
+  assert.equal(observedTargets.length, 2);
+  assert.deepEqual(renderedGroups, []);
+
+  // 模拟只有 doc-1 进入可视区域
+  triggerIntersect([{ target: observedTargets[0], isIntersecting: true }]);
+  assert.deepEqual(renderedGroups, ["doc-1"]);
+  assert.equal(unobservedTargets.length, 1);
+  assert.equal(unobservedTargets[0], observedTargets[0]);
+
+  // 清理观察器
+  clearBacklinkCardObserver();
 });

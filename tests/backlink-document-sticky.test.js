@@ -76,6 +76,30 @@ test("backlink-panel-dock-container: 侧栏采用顶栏固定、列表独立滚�
   assert.match(cssContent, /\.backlink-panel-dock-container \.sy__backlink > \.fn__flex-1\s*\{[^}]*overflow\s*:\s*visible/);
 });
 
+test("Dock 宿主容器样式必须严格尊重思源 .fn__none 隐藏机制，避免覆盖导致多侧栏并存", () => {
+  const cssPath = path.resolve(__dirname, "../src/components/panel/backlink-filter-panel-page.css");
+  const cssContent = fs.readFileSync(cssPath, "utf-8");
+
+  // 1. 正常态 Flex 声明必须带 :not(.fn__none) 守卫
+  assert.match(
+    cssContent,
+    /\.backlink-panel-dock-host:not\(\.fn__none\)[^{]*\{[^}]*display\s*:\s*flex\s*!important/,
+    "宿主 flex 布局必须包含 :not(.fn__none) 守卫，避免压制思源 .fn__none 隐藏规则",
+  );
+  assert.match(
+    cssContent,
+    /\.dockPanel\.sy__siyuan-backlink-managerbacklink-panel-dock:not\(\.fn__none\)[^{]*\{[^}]*display\s*:\s*flex\s*!important/,
+    "dockPanel 宿主必须包含 :not(.fn__none) 守卫",
+  );
+
+  // 2. 必须显式声明 .fn__none 时 display: none !important
+  assert.match(
+    cssContent,
+    /\.backlink-panel-dock-host\.fn__none[^{]*\{[^}]*display\s*:\s*none\s*!important/,
+    "宿主 .fn__none 必须声明 display: none !important，确保切换侧栏时能被彻底隐藏",
+  );
+});
+
 test("DockServices.ts: 挂载 Dock 时为宿主容器注入 Flex 列布局与宿主类名", () => {
   const dockServicePath = path.resolve(__dirname, "../src/service/plugin/DockServices.ts");
   const dockServiceContent = fs.readFileSync(dockServicePath, "utf-8");

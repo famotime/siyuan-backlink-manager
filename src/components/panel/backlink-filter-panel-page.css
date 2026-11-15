@@ -788,14 +788,20 @@
 
 /* ==========================================================================
    Dock 侧边栏布局：顶栏固定，列表独立滚动，文档卡片头部精准吸顶
+   必须严格避开 .fn__none，防止高权重 !important 覆盖思源原生隐藏逻辑导致面板无法折叠/切换
    ========================================================================== */
-.backlink-panel-dock-host,
-.dockPanel.sy__siyuan-backlink-managerbacklink-panel-dock {
+.backlink-panel-dock-host:not(.fn__none),
+.dockPanel.sy__siyuan-backlink-managerbacklink-panel-dock:not(.fn__none) {
     height: 100% !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
+}
+
+.backlink-panel-dock-host.fn__none,
+.dockPanel.sy__siyuan-backlink-managerbacklink-panel-dock.fn__none {
+    display: none !important;
 }
 
 .backlink-panel-dock-container {

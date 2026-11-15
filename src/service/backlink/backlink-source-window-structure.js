@@ -393,3 +393,16 @@ export function findNearestNonHeadingIndex(focusIndex, orderedDocumentBlocks = [
   }
   return -1;
 }
+
+export function findFirstNonHeadingIndexAfter(startIndex, orderedDocumentBlocks = []) {
+  for (
+    let currentIndex = startIndex + 1;
+    currentIndex < orderedDocumentBlocks.length;
+    currentIndex += 1
+  ) {
+    if (orderedDocumentBlocks[currentIndex]?.type !== "h") {
+      return currentIndex;
+    }
+  }
+  return -1;
+}

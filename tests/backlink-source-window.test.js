@@ -861,6 +861,37 @@ test("buildBacklinkSourceWindow nearby mode for heading backlinks does not pull 
   assert.equal(sourceWindow.endBlockId, "block-after-heading");
 });
 
+test("buildBacklinkSourceWindow nearby mode for heading backlinks extends to first non-heading block even with consecutive subheadings", () => {
+  const orderedBlocks = createDocumentBlocks([
+    { id: "block-before-heading", type: "p", parent_id: "doc-a" },
+    { id: "heading-focus", type: "h", subtype: "h1", parent_id: "doc-a" },
+    { id: "heading-sub", type: "h", subtype: "h2", parent_id: "doc-a" },
+    { id: "block-after-heading", type: "p", parent_id: "doc-a" },
+  ]);
+
+  const sourceWindow = buildBacklinkSourceWindow({
+    backlinkBlockNode: {
+      block: {
+        id: "heading-focus",
+        root_id: "doc-a",
+        parent_id: "doc-a",
+        type: "h",
+      },
+    },
+    orderedDocumentBlocks: orderedBlocks,
+    contextVisibilityLevel: "nearby",
+  });
+
+  assert.deepEqual(sourceWindow.windowBlockIds, [
+    "block-before-heading",
+    "heading-focus",
+    "heading-sub",
+    "block-after-heading",
+  ]);
+  assert.equal(sourceWindow.startBlockId, "block-before-heading");
+  assert.equal(sourceWindow.endBlockId, "block-after-heading");
+});
+
 test("buildBacklinkSourceWindow nearby mode for heading backlinks shows only the last block of the previous heading section, not the entire section", () => {
   // Mirrors the real-world bug: tacmq7q (heading) whose previous sibling is
   // gyarqs3 (heading container with children). Nearby should show only the

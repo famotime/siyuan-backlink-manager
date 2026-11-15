@@ -7,6 +7,7 @@ import {
   findBlockSubtreeEndIndex,
   findContainingHeadingStartIndex,
   findFirstHeadingIndex,
+  findFirstNonHeadingIndexAfter,
   findNearestNonHeadingIndex,
   findSectionEndIndexByHeadingStart,
   getMaxIndexedBlockEntry,
@@ -277,7 +278,14 @@ export function buildNearbyBacklinkSourceWindow(backlinkBlockNode, context) {
       } else {
         startBlockId = prevSiblingBlockId || "";
       }
-      endBlockId = context.orderedDocumentBlocks[anchorStartIndex + 1]?.id || "";
+      const firstNonHeadingIndex = findFirstNonHeadingIndexAfter(
+        anchorStartIndex,
+        context.orderedDocumentBlocks,
+      );
+      endBlockId =
+        firstNonHeadingIndex >= 0
+          ? context.orderedDocumentBlocks[firstNonHeadingIndex]?.id || ""
+          : context.orderedDocumentBlocks[anchorStartIndex + 1]?.id || "";
     } else {
       startBlockId = getSiblingBlockIdByOffset(anchorBlockId, -1, context);
       endBlockId = getSiblingBlockIdByOffset(anchorBlockId, 1, context);

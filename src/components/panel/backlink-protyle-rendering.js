@@ -47,8 +47,31 @@ export function safeDestroyProtyle(editor) {
     return;
   }
   try {
-    if (editor.protyle?.ws && typeof editor.protyle.ws.destroy === "function") {
-      editor.protyle.ws.destroy();
+    const wsModel = editor.protyle?.ws;
+    const rawWs = wsModel?.ws;
+    if (rawWs && typeof rawWs === "object") {
+      const isConnecting =
+        (typeof WebSocket !== "undefined" && rawWs.readyState === WebSocket.CONNECTING) ||
+        rawWs.readyState === 0;
+
+      if (isConnecting) {
+        // 如果底层 WebSocket 还在建立连接过程中，直接 close 会触发浏览器的
+        // "WebSocket is closed before the connection is established" 报错。
+        // 清理监听并延后到 onopen 完成握手后再安全关闭。
+        rawWs.onerror = null;
+        rawWs.onmessage = null;
+        rawWs.onclose = null;
+        rawWs.onopen = () => {
+          try {
+            rawWs.close();
+          } catch {}
+        };
+        // 置空 Model 上的 ws 引用，防止接下来的 wsModel.destroy() 重复调用 rawWs.close()
+        wsModel.ws = null;
+      }
+    }
+    if (typeof wsModel?.destroy === "function") {
+      wsModel.destroy();
     }
   } catch {}
   try {
@@ -370,6 +393,7 @@ export function renderBacklinkDocumentGroup({
       contextVisibilityLevel,
       showFullDocument,
     }),
+    { websocket: false },
   );
 
   editor.protyle.notebookId = activeBacklink.backlinkBlock.box;

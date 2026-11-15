@@ -1139,6 +1139,59 @@ test("safeDestroyProtyle handles missing ws or thrown errors gracefully", () => 
   assert.equal(destroyedAfterError, true);
 });
 
+test("safeDestroyProtyle gracefully defers closing raw WebSocket in CONNECTING state", () => {
+  let closeImmediateCalled = false;
+  let closeOnOpenCalled = false;
+  const mockRawWs = {
+    readyState: 0, // CONNECTING
+    onerror: () => {},
+    onmessage: () => {},
+    onclose: () => {},
+    onopen: null,
+    close() {
+      closeImmediateCalled = true;
+    },
+  };
+
+  const wsModel = {
+    ws: mockRawWs,
+    destroy() {
+      // 若 ws 字段存在则通常直接调用 this.ws.close()
+      if (this.ws) {
+        this.ws.close();
+      }
+    },
+  };
+
+  let editorDestroyCalled = false;
+  const mockEditor = {
+    protyle: {
+      ws: wsModel,
+    },
+    destroy() {
+      editorDestroyCalled = true;
+    },
+  };
+
+  safeDestroyProtyle(mockEditor);
+
+  // 底层 ws 引用被安全解绑，立即 close 未被调用
+  assert.equal(closeImmediateCalled, false);
+  assert.equal(wsModel.ws, null);
+  assert.equal(editorDestroyCalled, true);
+  assert.equal(mockRawWs.onerror, null);
+  assert.equal(mockRawWs.onmessage, null);
+  assert.equal(mockRawWs.onclose, null);
+
+  // 验证 onopen 回调被注入，连接建立后可完成安全关闭
+  assert.equal(typeof mockRawWs.onopen, "function");
+  mockRawWs.close = () => {
+    closeOnOpenCalled = true;
+  };
+  mockRawWs.onopen();
+  assert.equal(closeOnOpenCalled, true);
+});
+
 test("renderBacklinkDocumentGroup skips Protyle construction and returns null when document is folded", () => {
   let navUpdated = false;
   let protyleCreated = false;

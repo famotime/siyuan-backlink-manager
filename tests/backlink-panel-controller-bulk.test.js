@@ -120,3 +120,40 @@ test("setAllBacklinkDocumentContextVisibilityLevel clears cached preview expansi
   assert.equal(state.backlinkProtyleHeadingExpandMap.has("block-a"), false);
   assert.equal(state.backlinkProtyleHeadingExpandMap.has("block-b"), false);
 });
+
+test("setAllBacklinkDocumentContextVisibilityLevel skips rerender when all documents are already at the target level", () => {
+  const refreshCalls = [];
+  const state = {
+    backlinkDocumentViewState: {
+      globalContextVisibilityLevel: "extended",
+      documentVisibilityLevelMap: new Map([
+        ["doc-a", "extended"],
+        ["doc-b", "extended"],
+      ]),
+      documentFoldMap: new Map(),
+    },
+    backlinkDocumentGroupArray: [
+      { documentId: "doc-a" },
+      { documentId: "doc-b" },
+    ],
+  };
+
+  const bulkActions = createBacklinkPanelBulkActions({
+    state,
+    expandBacklinkDocument() {},
+    collapseBacklinkDocument() {},
+    expandAllListItemNode() {},
+    collapseAllListItemNode() {},
+    syHasChildListNode() {
+      return false;
+    },
+    markBacklinkDocumentVisibilityLevel() {},
+    refreshBacklinkDocumentGroupById(documentId) {
+      refreshCalls.push(documentId);
+    },
+  });
+
+  bulkActions.setAllBacklinkDocumentContextVisibilityLevel("extended");
+
+  assert.equal(refreshCalls.length, 0);
+});

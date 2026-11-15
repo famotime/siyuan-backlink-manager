@@ -36,10 +36,6 @@ export function createBacklinkPanelBulkActions({
 
   function setAllBacklinkDocumentContextVisibilityLevel(level = "core") {
     const normalizedLevel = normalizeBacklinkContextLevel(level);
-    state.backlinkDocumentViewState.globalContextVisibilityLevel = normalizedLevel;
-    if ("backlinkGlobalContextVisibilityLevel" in state) {
-      state.backlinkGlobalContextVisibilityLevel = normalizedLevel;
-    }
 
     const documentGroups =
       Array.isArray(state.backlinkDocumentGroupArray) &&
@@ -48,6 +44,29 @@ export function createBacklinkPanelBulkActions({
         : (state.backlinkFilterPanelRenderData?.backlinkDocumentArray || []).map(
             (doc) => ({ documentId: doc?.id, activeBacklink: null }),
           );
+
+    const currentGlobalLevel = state.backlinkDocumentViewState?.globalContextVisibilityLevel;
+    if (currentGlobalLevel === normalizedLevel) {
+      const allAlreadyAtLevel = documentGroups.every((group) => {
+        const docId = group?.documentId;
+        if (!docId) {
+          return true;
+        }
+        const currentDocLevel = getBacklinkDocumentRenderStateDep(
+          state.backlinkDocumentViewState,
+          docId,
+        ).contextVisibilityLevel;
+        return currentDocLevel === normalizedLevel;
+      });
+      if (allAlreadyAtLevel) {
+        return;
+      }
+    }
+
+    state.backlinkDocumentViewState.globalContextVisibilityLevel = normalizedLevel;
+    if ("backlinkGlobalContextVisibilityLevel" in state) {
+      state.backlinkGlobalContextVisibilityLevel = normalizedLevel;
+    }
 
     for (const documentGroup of documentGroups) {
       const documentId = documentGroup?.documentId;

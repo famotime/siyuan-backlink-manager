@@ -171,7 +171,7 @@
                     type="button"
                     class="block__icon ariaLabel backlink-context-step-button previous"
                     aria-label={EnvConfig.ins.i18n.allDocsPrevLevel || "全部文档：上一个层级"}
-                    on:click={() => stepAllBacklinkDocumentContextVisibilityLevel("previous")}
+                    on:click|stopPropagation|preventDefault={() => stepAllBacklinkDocumentContextVisibilityLevel("previous")}
                 >
                     {@html renderIcon("iconBlChevronLeft")}
                 </button>
@@ -183,7 +183,7 @@
                             data-context-level={level}
                             aria-pressed={level === backlinkGlobalContextVisibilityLevel}
                             aria-label={getBacklinkContextLevelTooltip(level, EnvConfig.ins.i18n)}
-                            on:click={() => setAllBacklinkDocumentContextVisibilityLevel(level)}
+                            on:click|stopPropagation|preventDefault={() => setAllBacklinkDocumentContextVisibilityLevel(level)}
                         >
                             {getBacklinkContextLevelLabel(level, EnvConfig.ins.i18n)}
                         </button>
@@ -193,7 +193,7 @@
                     type="button"
                     class="block__icon ariaLabel backlink-context-step-button next"
                     aria-label={EnvConfig.ins.i18n.allDocsNextLevel || "全部文档：下一个层级"}
-                    on:click={() => stepAllBacklinkDocumentContextVisibilityLevel("next")}
+                    on:click|stopPropagation|preventDefault={() => stepAllBacklinkDocumentContextVisibilityLevel("next")}
                 >
                     {@html renderIcon("iconBlChevronRight")}
                 </button>

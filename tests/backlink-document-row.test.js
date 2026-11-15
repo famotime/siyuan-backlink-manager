@@ -7,7 +7,7 @@ import {
   updateBacklinkDocumentLiNavigation,
 } from "../src/components/panel/backlink-document-row.js";
 
-test("buildBacklinkDocumentListItemHtml renders document title and progress text without title tooltip", () => {
+test("buildBacklinkDocumentListItemHtml renders document title with full name tooltip and progress text", () => {
   const html = buildBacklinkDocumentListItemHtml({
     documentName: "Document A",
     docAriaText: "A".repeat(120),
@@ -29,6 +29,12 @@ test("buildBacklinkDocumentListItemHtml renders document title and progress text
   });
 
   assert.match(html, /Document A/);
+  assert.match(html, /class="b3-list-item__text ariaLabel"/);
+  assert.match(html, /data-position="parentE"/);
+  assert.match(html, /data-tooltip-encoding="none"/);
+  assert.match(html, /data-delay="200"/);
+  assert.match(html, /aria-label="Document A"/);
+  assert.doesNotMatch(html, /b3-list-item__text[^>]*title=/);
   assert.match(html, /2\/3/);
   assert.doesNotMatch(
     html,
@@ -68,6 +74,19 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
   const nextButton = { classList: { toggle: (name, state) => (nextButton[name] = state) } };
   const textElement = {
     attrs: {},
+    classList: {
+      items: new Set(),
+      add(name) {
+        this.items.add(name);
+      },
+      remove(name) {
+        this.items.delete(name);
+      },
+      contains(name) {
+        return this.items.has(name);
+      },
+    },
+    textContent: "Document A",
     setAttribute(name, value) {
       this.attrs[name] = value;
     },
@@ -132,6 +151,7 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
   };
 
   updateBacklinkDocumentLiNavigation(documentLiElement, {
+    documentName: "Document A",
     progressText: "1/1",
     backlinks: [{}, {}],
     activeBacklink: {
@@ -158,8 +178,12 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
 
   assert.equal(documentLiElement.attrs["data-backlink-block-id"], "block-a");
   assert.equal(progressElement.textContent, "1/1");
-  assert.equal(textElement.attrs["aria-label"], undefined);
+  assert.equal(textElement.attrs["aria-label"], "Document A");
   assert.equal(textElement.attrs.title, undefined);
+  assert.equal(textElement.attrs["data-position"], "parentE");
+  assert.equal(textElement.attrs["data-tooltip-encoding"], "none");
+  assert.equal(textElement.attrs["data-delay"], "200");
+  assert.equal(textElement.classList.contains("ariaLabel"), true);
   assert.match(breadcrumbElement.innerHTML, /protyle-breadcrumb__item/);
   assert.match(breadcrumbElement.innerHTML, /data-node-id="heading-1"/);
   assert.match(breadcrumbElement.innerHTML, /1\. Skills 是什么/);
@@ -586,4 +610,84 @@ test("createBacklinkDocumentListItemElement wires match hint click to switch to 
   });
 
   assert.deepEqual(calls, ["step:nearby"]);
+});
+
+test("buildBacklinkDocumentListItemHtml omits tooltip attributes when documentName is empty", () => {
+  const html = buildBacklinkDocumentListItemHtml({
+    documentName: "",
+  });
+
+  assert.match(html, /<span class="b3-list-item__text">\s*<\/span>/);
+  assert.doesNotMatch(html, /b3-list-item__text[^>]*aria-label/);
+  assert.doesNotMatch(html, /b3-list-item__text[^>]*title/);
+  assert.doesNotMatch(html, /b3-list-item__text[^>]*ariaLabel/);
+});
+
+test("buildBacklinkDocumentListItemHtml escapes special characters in documentName tooltip attributes", () => {
+  const html = buildBacklinkDocumentListItemHtml({
+    documentName: 'Doc "Special" <Tag> & \'Quote\'',
+  });
+
+  assert.match(
+    html,
+    /aria-label="Doc &quot;Special&quot; &lt;Tag&gt; &amp; &#39;Quote&#39;"/,
+  );
+  assert.doesNotMatch(html, /b3-list-item__text[^>]*title=/);
+  assert.match(html, /data-position="parentE"/);
+  assert.match(html, /data-tooltip-encoding="none"/);
+  assert.match(html, /data-delay="200"/);
+  assert.match(html, /class="b3-list-item__text ariaLabel"/);
+});
+
+test("updateBacklinkDocumentLiNavigation removes tooltip attributes when documentName is empty", () => {
+  const textElement = {
+    attrs: {
+      "aria-label": "Old Title",
+      title: "Old Title",
+      "data-position": "parentE",
+      "data-tooltip-encoding": "none",
+    },
+    classList: {
+      items: new Set(["ariaLabel"]),
+      add(name) {
+        this.items.add(name);
+      },
+      remove(name) {
+        this.items.delete(name);
+      },
+      contains(name) {
+        return this.items.has(name);
+      },
+    },
+    textContent: "",
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+    removeAttribute(name) {
+      delete this.attrs[name];
+    },
+  };
+  const documentLiElement = {
+    setAttribute() {},
+    querySelector(selector) {
+      if (selector === ".b3-list-item__text") return textElement;
+      return null;
+    },
+  };
+
+  updateBacklinkDocumentLiNavigation(documentLiElement, {
+    documentName: "",
+    progressText: "1/1",
+    backlinks: [{}],
+    activeBacklink: {
+      backlinkBlock: { id: "block-b" },
+      blockPaths: [],
+    },
+  });
+
+  assert.equal(textElement.attrs["aria-label"], undefined);
+  assert.equal(textElement.attrs.title, undefined);
+  assert.equal(textElement.attrs["data-position"], undefined);
+  assert.equal(textElement.attrs["data-tooltip-encoding"], undefined);
+  assert.equal(textElement.classList.contains("ariaLabel"), false);
 });

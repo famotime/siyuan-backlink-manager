@@ -1,6 +1,6 @@
-import { BacklinkPanelFilterCriteria, IBacklinkFilterPanelData } from "@/models/backlink-model";
-import { CacheUtil, generateKey } from "@/utils/cache-util";
-import Instance from "@/utils/Instance";
+import type { BacklinkPanelFilterCriteria, IBacklinkFilterPanelData } from "../models/backlink-model.ts";
+import { CacheUtil, generateKey } from "../utils/cache-util.ts";
+import Instance from "../utils/Instance.ts";
 
 
 // 注意：DESTROY_BACKLINK_TAB_CACHE_KEY 仅作为内存缓存 key（不落盘），拼写可安全修正
@@ -51,6 +51,23 @@ export class CacheManager {
     public deleteBacklinkPanelAllCache(rootId: string) {
         this.deleteBacklinkPanelBaseData(rootId);
         this.deleteBacklinkDocApiData(rootId);
+    }
+
+    private debounceInvalidateTimers: Map<string, any> = new Map();
+
+    /**
+     * 领域级缓存防抖失效方法，防止高频连续操作引发的缓存击穿与事件风暴
+     */
+    public invalidateDocumentBacklinkCaches(rootId: string, debounceMs: number = 300) {
+        if (!rootId) return;
+        if (this.debounceInvalidateTimers.has(rootId)) {
+            clearTimeout(this.debounceInvalidateTimers.get(rootId));
+        }
+        const timer = setTimeout(() => {
+            this.deleteBacklinkPanelAllCache(rootId);
+            this.debounceInvalidateTimers.delete(rootId);
+        }, debounceMs);
+        this.debounceInvalidateTimers.set(rootId, timer);
     }
 
 

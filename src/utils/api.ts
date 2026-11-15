@@ -5,9 +5,10 @@
  * API 文档见 [API_zh_CN.md](https://github.com/siyuan-note/siyuan/blob/master/API_zh_CN.md)
  */
 
-import { fetchSyncPost, IWebSocketData } from "siyuan";
-import { isBoolean } from "./object-util";
-import { logError } from "./logger";
+import { fetchSyncPost } from "siyuan";
+import type { IWebSocketData } from "siyuan";
+import { isBoolean } from "./object-util.ts";
+import { logError } from "./logger.ts";
 
 
 
@@ -82,6 +83,74 @@ export async function checkBlockFold(id: string): Promise<any> {
 
     return request(url, data);
 };
+
+/**
+ * 针对无具体业务数据返回（data: null）但需验证操作成功的端点统一封装
+ */
+export async function requestWithStatus(url: string, data: any): Promise<boolean> {
+    const response: IWebSocketData = await fetchSyncPost(url, data);
+    if (response.code !== 0) {
+        logError(`反链面板插件接口异常 url : ${url} , msg : ${response.msg}`);
+        return false;
+    }
+    return true;
+}
+
+export async function moveBlock(
+    id: BlockId,
+    previousID?: BlockId,
+    parentID?: BlockId
+): Promise<boolean> {
+    const url = '/api/block/moveBlock';
+    return requestWithStatus(url, { id, previousID, parentID });
+}
+
+export async function deleteBlock(id: BlockId): Promise<boolean> {
+    const url = '/api/block/deleteBlock';
+    return requestWithStatus(url, { id });
+}
+
+export async function updateBlock(
+    dataType: "markdown" | "dom",
+    data: string,
+    id: BlockId
+): Promise<boolean> {
+    const url = '/api/block/updateBlock';
+    return requestWithStatus(url, { dataType, data, id });
+}
+
+export async function insertBlock(
+    dataType: "markdown" | "dom",
+    data: string,
+    previousID?: BlockId,
+    parentID?: BlockId
+): Promise<{ newBlockId: string; transactions: any[] } | null> {
+    const url = '/api/block/insertBlock';
+    const response: IWebSocketData = await fetchSyncPost(url, { dataType, data, previousID, parentID });
+    if (response.code !== 0 || !response.data) {
+        logError(`insertBlock 失败 msg: ${response.msg}`);
+        return null;
+    }
+    const transactions = response.data;
+    const newBlockId =
+        transactions?.[0]?.doOperations?.[0]?.id ||
+        transactions?.[0]?.doOperations?.[0]?.retData ||
+        transactions?.[0]?.id ||
+        transactions?.[0]?.retData ||
+        "";
+    return { newBlockId, transactions };
+}
+
+export async function getHeadingChildrenIDs(id: BlockId): Promise<string[]> {
+    const url = '/api/block/getHeadingChildrenIDs';
+    const res = await request(url, { id });
+    return Array.isArray(res) ? res : [];
+}
+
+export async function getNotebookConf(notebook: string): Promise<any> {
+    const url = '/api/notebook/getNotebookConf';
+    return request(url, { notebook });
+}
 
 
 export async function getBatchBlockIdIndex(ids: string[]): Promise<Map<BlockId, number>> {

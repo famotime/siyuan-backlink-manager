@@ -77,6 +77,7 @@ export function createBacklinkPanelRenderBindings({
       backlinkDocumentEditorMap: state.backlinkDocumentEditorMap,
       backlinkDocumentViewState: state.backlinkDocumentViewState,
       deps: {
+        backlinkDocumentFoldMap: state.backlinkDocumentFoldMap,
         updateBacklinkDocumentLiNavigation: (documentLiElementArg, documentGroupArg) =>
           updateBacklinkDocumentLiNavigation(
             documentLiElementArg,

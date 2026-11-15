@@ -163,3 +163,42 @@ test("setAllBacklinkDocumentContextVisibilityLevel falls back to renderData docu
   );
   assert.deepEqual(refreshCalls, ["fallback-doc-1", "fallback-doc-2"]);
 });
+
+test("refreshBacklinkDocumentGroupById reuses existing backlinkDocumentGroupArray when documentId matches", () => {
+  let groupCallCount = 0;
+  const mockDocGroup = { documentId: "doc-exist", activeBacklink: { id: "b1" } };
+  const state = {
+    backlinkFilterPanelRenderData: {
+      backlinkDocumentArray: [{ id: "doc-exist" }],
+      backlinkDataArray: [],
+    },
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkDocumentGroupArray: [mockDocGroup],
+  };
+
+  let renderedGroup = null;
+  const coordinator = createBacklinkPreviewRenderCoordinator({
+    state,
+    clearBacklinkProtyleList() {},
+    batchCreateOfficialBacklinkProtyle() {},
+    findBacklinkDocumentRenderTargets() {
+      return {
+        documentLiElement: {},
+        editorElement: {},
+      };
+    },
+    renderBacklinkDocumentGroup(group) {
+      renderedGroup = group;
+    },
+    groupBacklinksByDocument() {
+      groupCallCount += 1;
+      return [mockDocGroup];
+    },
+  });
+
+  coordinator.refreshBacklinkDocumentGroupById("doc-exist");
+
+  assert.equal(renderedGroup, mockDocGroup);
+  // 已有匹配分组时，不重复调用全量 groupBacklinksByDocument
+  assert.equal(groupCallCount, 0);
+});

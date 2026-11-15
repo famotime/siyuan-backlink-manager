@@ -43,11 +43,17 @@ export function createBacklinkPreviewRenderCoordinator({
     const targetDocumentLiElement = renderTargets.documentLiElement;
     const targetEditorElement = renderTargets.editorElement;
 
-    state.backlinkDocumentGroupArray = groupBacklinksByDocument(
-      state.backlinkFilterPanelRenderData.backlinkDocumentArray,
-      state.backlinkFilterPanelRenderData.backlinkDataArray,
-      state.backlinkDocumentActiveIndexMap,
-    );
+    if (
+      !Array.isArray(state.backlinkDocumentGroupArray) ||
+      state.backlinkDocumentGroupArray.length === 0 ||
+      !state.backlinkDocumentGroupArray.some((group) => group?.documentId === documentId)
+    ) {
+      state.backlinkDocumentGroupArray = groupBacklinksByDocument(
+        state.backlinkFilterPanelRenderData.backlinkDocumentArray,
+        state.backlinkFilterPanelRenderData.backlinkDataArray,
+        state.backlinkDocumentActiveIndexMap,
+      );
+    }
 
     const nextDocumentGroup = state.backlinkDocumentGroupArray.find(
       (group) => group.documentId === documentId,

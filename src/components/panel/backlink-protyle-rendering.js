@@ -40,11 +40,88 @@ export function syncBacklinkDocumentProtyleState(editor, deps) {
 }
 
 let currentCardObserver = null;
+let currentPendingLazyRenderMap = new Map();
+
+export function safeDestroyProtyle(editor) {
+  if (!editor) {
+    return;
+  }
+  try {
+    if (editor.protyle?.ws && typeof editor.protyle.ws.destroy === "function") {
+      editor.protyle.ws.destroy();
+    }
+  } catch {}
+  try {
+    if (typeof editor.destroy === "function") {
+      editor.destroy();
+    }
+  } catch {}
+}
+
+export function findScrollContainer(element) {
+  if (!element || typeof element.closest !== "function") {
+    return null;
+  }
+  const known = element.closest(
+    ".sy__backlink, .backlinkList, .backlink-panel__area, .backlink-panel-document-bottom__area, .protyle-content",
+  );
+  if (known) {
+    return known;
+  }
+  let parent = element.parentElement;
+  while (parent && parent !== globalThis.document?.body) {
+    const style = globalThis.getComputedStyle?.(parent);
+    if (style && (style.overflowY === "auto" || style.overflowY === "scroll")) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return null;
+}
+
+export function isElementInViewport(element, container = null, buffer = 200) {
+  if (!element || typeof element.getBoundingClientRect !== "function") {
+    return true;
+  }
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return false;
+  }
+  const viewportTop = -buffer;
+  const viewportBottom = (globalThis.innerHeight || 800) + buffer;
+  if (!container || typeof container.getBoundingClientRect !== "function") {
+    return rect.bottom >= viewportTop && rect.top <= viewportBottom;
+  }
+  const containerRect = container.getBoundingClientRect();
+  const top = Math.max(viewportTop, containerRect.top - buffer);
+  const bottom = Math.min(viewportBottom, containerRect.bottom + buffer);
+  return rect.bottom >= top && rect.top <= bottom;
+}
 
 export function clearBacklinkCardObserver() {
   if (currentCardObserver) {
-    currentCardObserver.disconnect();
+    try {
+      currentCardObserver.disconnect();
+    } catch {}
     currentCardObserver = null;
+  }
+  currentPendingLazyRenderMap.clear();
+}
+
+export function observeBacklinkCardLazyRender(cardElement, renderFn) {
+  if (
+    !cardElement ||
+    !currentCardObserver ||
+    typeof currentCardObserver.observe !== "function"
+  ) {
+    return false;
+  }
+  currentPendingLazyRenderMap.set(cardElement, renderFn);
+  try {
+    currentCardObserver.observe(cardElement);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -85,18 +162,18 @@ export function batchRenderBacklinkDocumentGroups({
 
   // 视口懒加载调度：支持 IntersectionObserver 时，视口外卡片延迟挂载 Protyle，大幅降低首屏卡顿
   const canUseObserver = typeof IntersectionObserverCtor === "function";
-  let observer = null;
-  const pendingLazyRenderMap = new Map();
 
   if (canUseObserver) {
     try {
-      observer = new IntersectionObserverCtor((entries) => {
+      currentCardObserver = new IntersectionObserverCtor((entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            const renderFn = pendingLazyRenderMap.get(entry.target);
+            const renderFn = currentPendingLazyRenderMap.get(entry.target);
             if (renderFn) {
-              pendingLazyRenderMap.delete(entry.target);
-              observer.unobserve(entry.target);
+              currentPendingLazyRenderMap.delete(entry.target);
+              try {
+                currentCardObserver?.unobserve?.(entry.target);
+              } catch {}
               renderFn();
             }
           }
@@ -105,9 +182,8 @@ export function batchRenderBacklinkDocumentGroups({
         root: backlinkULElement?.closest?.(".sy__backlink") || null,
         rootMargin: "200px 0px",
       });
-      currentCardObserver = observer;
     } catch {
-      observer = null;
+      currentCardObserver = null;
     }
   }
 
@@ -150,11 +226,10 @@ export function batchRenderBacklinkDocumentGroups({
       continue;
     }
 
-    if (observer && typeof observer.observe === "function") {
-      pendingLazyRenderMap.set(cardElement, () => {
+    if (currentCardObserver && typeof currentCardObserver.observe === "function") {
+      observeBacklinkCardLazyRender(cardElement, () => {
         renderDocumentGroup(documentGroup, documentLiElement, editorElement);
       });
-      observer.observe(cardElement);
     } else {
       renderDocumentGroup(documentGroup, documentLiElement, editorElement);
     }
@@ -199,20 +274,91 @@ export function renderBacklinkDocumentGroup({
   updateBacklinkDocumentLiNavigation(documentLiElement, documentGroup);
 
   const existingEditor = getEditorByDocumentId(documentGroup.documentId);
+  const renderState = getBacklinkDocumentRenderState(
+    backlinkDocumentViewState,
+    documentGroup.documentId,
+  );
+
+  const isFolded =
+    renderState?.isFolded === true ||
+    deps?.isDocumentFolded?.(documentGroup.documentId) === true ||
+    deps?.backlinkDocumentFoldMap?.get?.(documentGroup.documentId) === true ||
+    Boolean(documentLiElement?.classList?.contains?.("backlink-hide")) ||
+    Boolean(documentLiElement?.nextElementSibling?.classList?.contains?.("fn__none"));
+
+  if (isFolded) {
+    if (existingEditor) {
+      if (!skipPreviousPreviewStateCapture) {
+        syncBacklinkDocumentProtyleState(existingEditor);
+      }
+      safeDestroyProtyle(existingEditor);
+      removeEditor(existingEditor);
+    }
+    if (editorElement) {
+      editorElement.innerHTML = "";
+    }
+    return null;
+  }
+
+  const cardElement =
+    (typeof documentLiElement.closest === "function"
+      ? documentLiElement.closest("li.backlink-card")
+      : null) || documentLiElement.parentElement;
+  const scrollContainer = findScrollContainer(documentLiElement);
+
+  const inViewport = isElementInViewport(cardElement, scrollContainer);
+
+  if (
+    !inViewport &&
+    observeBacklinkCardLazyRender(cardElement, () => {
+      renderBacklinkDocumentGroup({
+        documentGroup,
+        documentLiElement,
+        editorElement,
+        backlinkDocumentEditorMap,
+        backlinkDocumentViewState,
+        skipPreviousPreviewStateCapture,
+        deps,
+      });
+    })
+  ) {
+    if (existingEditor) {
+      if (!skipPreviousPreviewStateCapture) {
+        syncBacklinkDocumentProtyleState(existingEditor);
+      }
+      safeDestroyProtyle(existingEditor);
+      removeEditor(existingEditor);
+    }
+    if (editorElement) {
+      editorElement.innerHTML = "";
+    }
+    return null;
+  }
+
+  // 即将挂载新编辑器，若在懒加载队列中则移除并注销观察
+  if (cardElement && currentCardObserver) {
+    currentPendingLazyRenderMap.delete(cardElement);
+    try {
+      currentCardObserver.unobserve(cardElement);
+    } catch {}
+  }
+
+  // 为容器保持占位高度，防止销毁后容器高度瞬间塌陷为 0，引发下方卡片瞬移进视口
+  const prevHeight = editorElement?.offsetHeight || 0;
+  if (prevHeight > 0 && editorElement?.style) {
+    editorElement.style.minHeight = `${prevHeight}px`;
+  }
+
   if (existingEditor) {
     if (!skipPreviousPreviewStateCapture) {
       syncBacklinkDocumentProtyleState(existingEditor);
     }
-    existingEditor.destroy();
+    safeDestroyProtyle(existingEditor);
     removeEditor(existingEditor);
   }
 
   editorElement.innerHTML = "";
   const activeBacklink = documentGroup.activeBacklink;
-  const renderState = getBacklinkDocumentRenderState(
-    backlinkDocumentViewState,
-    documentGroup.documentId,
-  );
   const showFullDocument = renderState.showFullDocument;
   const contextVisibilityLevel = renderState.contextVisibilityLevel;
   const editor = new ProtyleCtor(
@@ -226,6 +372,10 @@ export function renderBacklinkDocumentGroup({
     }),
   );
 
+  editor.protyle.notebookId = activeBacklink.backlinkBlock.box;
+  // 先把 editor 登记入库，确保后续任何状态查询都能即时获取已有 editor 实例（阻断重入）
+  addEditor(editor, documentGroup.documentId);
+
   applyCreatedBacklinkProtyleState({
     backlinkData: activeBacklink,
     documentLiElement,
@@ -234,9 +384,11 @@ export function renderBacklinkDocumentGroup({
     showFullDocument,
   });
 
-  editor.protyle.notebookId = activeBacklink.backlinkBlock.box;
-  // 文档维度的登记由 editorRegistry 统一写入（数组与 Map 双轨同步收敛到单一入口）
-  addEditor(editor, documentGroup.documentId);
+  // 渲染完成解除固定 minHeight 占位
+  if (editorElement?.style) {
+    editorElement.style.minHeight = "auto";
+  }
+
   return editor;
 }
 

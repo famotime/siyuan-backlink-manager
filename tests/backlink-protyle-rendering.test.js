@@ -5,7 +5,10 @@ import {
   applyCreatedBacklinkProtyleState,
   batchRenderBacklinkDocumentGroups,
   clearBacklinkCardObserver,
+  findScrollContainer,
+  isElementInViewport,
   renderBacklinkDocumentGroup,
+  safeDestroyProtyle,
   syncBacklinkDocumentProtyleState,
 } from "../src/components/panel/backlink-protyle-rendering.js";
 import { makeApplyCreatedProtyleDeps } from "./helpers/deps-factories.js";
@@ -1081,4 +1084,207 @@ test("batchRenderBacklinkDocumentGroups defers Protyle mounting until cards inte
 
   // 清理观察器
   clearBacklinkCardObserver();
+});
+
+test("safeDestroyProtyle destroys protyle.ws before calling editor.destroy", () => {
+  const callSequence = [];
+  const mockEditor = {
+    protyle: {
+      ws: {
+        destroy() {
+          callSequence.push("ws.destroy");
+        },
+      },
+    },
+    destroy() {
+      callSequence.push("editor.destroy");
+    },
+  };
+
+  safeDestroyProtyle(mockEditor);
+
+  assert.deepEqual(callSequence, ["ws.destroy", "editor.destroy"]);
+});
+
+test("safeDestroyProtyle handles missing ws or thrown errors gracefully", () => {
+  let editorDestroyCalled = false;
+  const mockEditorWithoutWs = {
+    destroy() {
+      editorDestroyCalled = true;
+    },
+  };
+
+  safeDestroyProtyle(mockEditorWithoutWs);
+  assert.equal(editorDestroyCalled, true);
+
+  // 防御性：空输入不崩溃
+  assert.doesNotThrow(() => safeDestroyProtyle(null));
+  assert.doesNotThrow(() => safeDestroyProtyle({}));
+
+  // 防御性：ws.destroy 报错不影响 editor.destroy
+  let destroyedAfterError = false;
+  const buggyWsEditor = {
+    protyle: {
+      ws: {
+        destroy() {
+          throw new Error("ws failure");
+        },
+      },
+    },
+    destroy() {
+      destroyedAfterError = true;
+    },
+  };
+  safeDestroyProtyle(buggyWsEditor);
+  assert.equal(destroyedAfterError, true);
+});
+
+test("renderBacklinkDocumentGroup skips Protyle construction and returns null when document is folded", () => {
+  let navUpdated = false;
+  let protyleCreated = false;
+  let oldEditorDestroyed = false;
+
+  const existingEditor = {
+    destroy() {
+      oldEditorDestroyed = true;
+    },
+  };
+
+  const documentLiElement = {
+    classList: {
+      contains(cls) {
+        return cls === "backlink-hide";
+      },
+    },
+  };
+  const editorElement = { innerHTML: "dirty content" };
+
+  const result = renderBacklinkDocumentGroup({
+    documentGroup: {
+      documentId: "doc-folded",
+      activeBacklink: {
+        backlinkBlock: { id: "block-1", box: "box-1" },
+      },
+    },
+    documentLiElement,
+    editorElement,
+    backlinkDocumentEditorMap: new Map([["doc-folded", existingEditor]]),
+    backlinkDocumentViewState: {},
+    deps: {
+      updateBacklinkDocumentLiNavigation: () => {
+        navUpdated = true;
+      },
+      syncBacklinkDocumentProtyleState: () => {},
+      removeEditor: () => {},
+      getBacklinkDocumentRenderState: () => ({ isFolded: true }),
+      ProtyleCtor: class FakeProtyle {
+        constructor() {
+          protyleCreated = true;
+        }
+      },
+      app: {},
+      buildBacklinkDocumentRenderOptions: () => ({}),
+      applyCreatedBacklinkProtyleState: () => {},
+      addEditor: () => {},
+    },
+  });
+
+  assert.equal(result, null);
+  assert.equal(navUpdated, true);
+  assert.equal(oldEditorDestroyed, true);
+  assert.equal(protyleCreated, false);
+  assert.equal(editorElement.innerHTML, "");
+});
+
+test("isElementInViewport evaluates boundaries correctly", () => {
+  // 无 getBoundingClientRect 时默认安全通过
+  assert.equal(isElementInViewport(null), true);
+  assert.equal(isElementInViewport({}), true);
+
+  // 隐藏元素（宽高为0）不可见
+  const zeroSizeEl = {
+    getBoundingClientRect: () => ({ width: 0, height: 0, top: 0, bottom: 0 }),
+  };
+  assert.equal(isElementInViewport(zeroSizeEl), false);
+
+  // 视口内元素
+  const inViewEl = {
+    getBoundingClientRect: () => ({ width: 200, height: 100, top: 50, bottom: 150 }),
+  };
+  assert.equal(isElementInViewport(inViewEl), true);
+
+  // 距离视口远处的元素（超出 buffer）
+  const farBelowEl = {
+    getBoundingClientRect: () => ({ width: 200, height: 100, top: 3000, bottom: 3100 }),
+  };
+  assert.equal(isElementInViewport(farBelowEl), false);
+});
+
+test("findScrollContainer finds known scroll containers or returns null", () => {
+  assert.equal(findScrollContainer(null), null);
+  assert.equal(findScrollContainer({}), null);
+
+  const mockBottomEl = {
+    closest(selector) {
+      if (selector.includes(".backlink-panel-document-bottom__area")) {
+        return { id: "bottom-container" };
+      }
+      return null;
+    },
+  };
+  assert.deepEqual(findScrollContainer(mockBottomEl), { id: "bottom-container" });
+});
+
+test("renderBacklinkDocumentGroup preserves editor minHeight during rerender to prevent layout collapse", () => {
+  const stylesApplied = [];
+  const editorElement = {
+    offsetHeight: 320,
+    style: {
+      minHeight: "",
+      set minHeight(val) {
+        stylesApplied.push(val);
+        this._minHeight = val;
+      },
+      get minHeight() {
+        return this._minHeight;
+      },
+    },
+    innerHTML: "old",
+  };
+
+  const addedEditors = [];
+  const renderBacklinkGroupResult = renderBacklinkDocumentGroup({
+    documentGroup: {
+      documentId: "doc-height",
+      activeBacklink: {
+        backlinkBlock: { id: "block-h", box: "box-h" },
+      },
+    },
+    documentLiElement: {},
+    editorElement,
+    backlinkDocumentEditorMap: new Map(),
+    backlinkDocumentViewState: {},
+    deps: {
+      updateBacklinkDocumentLiNavigation: () => {},
+      syncBacklinkDocumentProtyleState: () => {},
+      removeEditor: () => {},
+      getBacklinkDocumentRenderState: () => ({ isFolded: false, showFullDocument: true }),
+      ProtyleCtor: class FakeProtyle {
+        constructor() {
+          this.protyle = {};
+        }
+      },
+      app: {},
+      buildBacklinkDocumentRenderOptions: () => ({}),
+      applyCreatedBacklinkProtyleState: () => {},
+      addEditor: (editor, docId) => {
+        addedEditors.push(docId);
+      },
+    },
+  });
+
+  assert.notEqual(renderBacklinkGroupResult, null);
+  assert.deepEqual(addedEditors, ["doc-height"]);
+  // 在重渲染时设置了高度占位，渲染完成后恢复为 auto
+  assert.deepEqual(stylesApplied, ["320px", "auto"]);
 });

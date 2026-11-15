@@ -74,6 +74,7 @@ import {
   batchRenderBacklinkDocumentGroups,
   clearBacklinkCardObserver,
   renderBacklinkDocumentGroup as renderBacklinkDocumentGroupByHelper,
+  safeDestroyProtyle,
   syncBacklinkDocumentProtyleState,
 } from "./backlink-protyle-rendering.js";
 import {
@@ -372,6 +373,8 @@ export function createBacklinkPanelController(state) {
     return panelOpenActions.mouseDownBacklinkDocumentLiElement(event);
   }
 
+  const refreshingDocumentIdSet = new Set();
+
   function contextmenuBacklinkDocumentLiElement(event) {
     return panelOpenActions.contextmenuBacklinkDocumentLiElement(event);
   }
@@ -385,7 +388,7 @@ export function createBacklinkPanelController(state) {
       .querySelector(".b3-list-item__arrow")
       ?.classList.add("b3-list-item__arrow--open");
     const existingEditor = editorRegistry.getEditorByDocumentId(documentId);
-    if (!existingEditor) {
+    if (!existingEditor && !refreshingDocumentIdSet.has(documentId)) {
       refreshBacklinkDocumentGroupById(documentId);
     }
   }
@@ -525,7 +528,7 @@ export function createBacklinkPanelController(state) {
           captureBacklinkProtyleState,
           markBacklinkDocumentFoldState,
         });
-        editor.destroy();
+        safeDestroyProtyle(editor);
       });
     }
     clearEditors();
@@ -571,14 +574,22 @@ export function createBacklinkPanelController(state) {
       skipPreviousPreviewStateCapture = false,
     } = {},
   ) {
-    return previewRenderCoordinator.refreshBacklinkDocumentGroupById(
-      documentId,
-      {
-        documentLiElement,
-        editorElement,
-        skipPreviousPreviewStateCapture,
-      },
-    );
+    if (!documentId || refreshingDocumentIdSet.has(documentId)) {
+      return null;
+    }
+    refreshingDocumentIdSet.add(documentId);
+    try {
+      return previewRenderCoordinator.refreshBacklinkDocumentGroupById(
+        documentId,
+        {
+          documentLiElement,
+          editorElement,
+          skipPreviousPreviewStateCapture,
+        },
+      );
+    } finally {
+      refreshingDocumentIdSet.delete(documentId);
+    }
   }
 
   async function refreshBacklinkDocumentGroupDataById(

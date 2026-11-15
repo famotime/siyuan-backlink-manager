@@ -5,7 +5,12 @@ import {
 
 import {
   BACKLINK_CONTEXT_VISIBILITY_LEVELS as BACKLINK_CONTEXT_LEVEL_ORDER,
+  getBacklinkContextSourceRule,
+  getBacklinkContextVisibilityLevelOrder,
 } from "../../service/backlink/backlink-context-rules.js";
+import {
+  getBacklinkContextMatchMeta,
+} from "../../service/backlink/backlink-context-meta.js";
 // 兼容中文回退：i18n 由调用方传入（EnvConfig.ins.i18n），缺失时使用中文文案
 const BACKLINK_CONTEXT_LEVEL_LABELS = {
   core: "核心",
@@ -90,6 +95,26 @@ export function buildBacklinkContextControlState({
   const nextLevel = getNextBacklinkContextLevel(normalizedLevel);
   const nextLevelLabel = getBacklinkContextLevelLabel(nextLevel);
 
+  const contextBundle = activeBacklink?.contextBundle || null;
+  const matchMeta = getBacklinkContextMatchMeta(contextBundle);
+  let isMatchHidden = false;
+  let matchSourceLabel = "";
+  let matchSummaryText = "";
+  let matchTargetLevel = "";
+
+  if (matchMeta.primaryMatchSourceType && normalizedLevel !== "full") {
+    const matchRule = getBacklinkContextSourceRule(matchMeta.primaryMatchSourceType);
+    const matchLevel = matchRule.visibilityLevel;
+    const currentOrder = getBacklinkContextVisibilityLevelOrder(normalizedLevel);
+    const matchOrder = getBacklinkContextVisibilityLevelOrder(matchLevel);
+    if (matchOrder > currentOrder) {
+      isMatchHidden = true;
+      matchSourceLabel = matchMeta.matchSourceLabel || matchRule.label;
+      matchSummaryText = matchMeta.matchSummaryText || "";
+      matchTargetLevel = matchLevel;
+    }
+  }
+
   return {
     contextVisibilityLevel: normalizedLevel,
     levelLabel: getBacklinkContextLevelLabel(normalizedLevel),
@@ -97,13 +122,17 @@ export function buildBacklinkContextControlState({
     nextActionText: normalizedLevel === "full" ? "" : `下一步：${nextLevelLabel}`,
     visibleSourceSummary: buildBacklinkVisibleSourceSummary({
       contextVisibilityLevel: normalizedLevel,
-      contextBundle: activeBacklink?.contextBundle || null,
+      contextBundle,
     }),
     budgetHint: buildBacklinkContextBudgetHint({
       contextVisibilityLevel: normalizedLevel,
-      contextBundle: activeBacklink?.contextBundle || null,
+      contextBundle,
       activeBacklink,
     }),
+    isMatchHidden,
+    matchSourceLabel,
+    matchSummaryText,
+    matchTargetLevel,
     previousDisabled: false,
     nextDisabled: false,
   };

@@ -541,6 +541,34 @@
     font-weight: 600;
 }
 
+.backlink-panel__area .backlink-context-match-hint {
+    display: inline-flex;
+    align-items: center;
+    max-width: 14em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+    font-size: var(--bl-font-xs);
+    color: var(--b3-theme-primary);
+    background-color: var(--b3-theme-surface-lighter, rgba(128, 128, 128, 0.08));
+    padding: 1px 6px;
+    border-radius: var(--bl-radius-s);
+    cursor: pointer;
+    border: 1px dashed var(--b3-theme-primary-light, var(--b3-border-color));
+    user-select: none;
+    transition: var(--backlink-transition);
+}
+
+.backlink-panel__area .backlink-context-match-hint:hover {
+    background-color: var(--b3-theme-surface);
+    border-color: var(--b3-theme-primary);
+}
+
+.backlink-panel__area .backlink-context-match-hint:empty {
+    display: none;
+}
+
 .backlink-panel__area .backlink-context-budget-hint {
     display: inline-flex;
     align-items: center;

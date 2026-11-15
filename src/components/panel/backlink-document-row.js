@@ -109,6 +109,11 @@ function normalizeBacklinkContextControlState(contextControlState = {}, i18n = {
     contextVisibilityLevel,
     levelLabel: getBacklinkContextLevelLabel(contextVisibilityLevel, i18n),
     budgetHint: contextControlState.budgetHint || "",
+    visibleSourceSummary: contextControlState.visibleSourceSummary || "",
+    isMatchHidden: contextControlState.isMatchHidden === true,
+    matchSourceLabel: contextControlState.matchSourceLabel || "",
+    matchSummaryText: contextControlState.matchSummaryText || "",
+    matchTargetLevel: contextControlState.matchTargetLevel || "",
     previousDisabled: contextControlState.previousDisabled === true,
     nextDisabled: contextControlState.nextDisabled === true,
   };
@@ -142,6 +147,9 @@ function buildBacklinkContextControlRowHtml(contextControlState = {}, i18n = {})
   );
   const previousDisabledAttr = normalizedState.previousDisabled ? " disabled" : "";
   const nextDisabledAttr = normalizedState.nextDisabled ? " disabled" : "";
+  const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中，点击展开` : "");
+  const matchHintText = normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中` : "";
+  const matchHintStyle = normalizedState.isMatchHidden && normalizedState.matchSourceLabel ? "" : " display: none;";
 
   return `
 <div class="backlink-context-control-row" data-context-level="${normalizedState.levelLabel}">
@@ -152,6 +160,7 @@ ${renderIcon("iconBlChevronLeft")}
 <button type="button" class="block__icon ariaLabel backlink-context-step-button next" aria-label="${i18n?.stepNextLevelAria || "切换到下一个上下文层级"}"${nextDisabledAttr}>
 ${renderIcon("iconBlChevronRight")}
 </button>
+<span class="b3-list-item__meta ariaLabel backlink-context-match-hint" data-target-level="${normalizedState.matchTargetLevel}" aria-label="${matchHintTooltip}" title="${matchHintTooltip}" style="${matchHintStyle}">${matchHintText}</span>
 <span class="b3-list-item__meta backlink-context-budget-hint">${normalizedState.budgetHint}</span>
 </div>`;
 }
@@ -220,6 +229,9 @@ function updateBacklinkContextControlRow(
   const budgetHintElement = documentLiElement.querySelector(
     ".backlink-context-budget-hint",
   );
+  const matchHintElement = documentLiElement.querySelector(
+    ".backlink-context-match-hint",
+  );
   const normalizedState = normalizeBacklinkContextControlState(
     contextControlState,
     i18n,
@@ -261,6 +273,19 @@ function updateBacklinkContextControlRow(
   }
   if (budgetHintElement) {
     budgetHintElement.textContent = normalizedState.budgetHint;
+  }
+  if (matchHintElement) {
+    const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中，点击展开` : "");
+    const matchHintText = normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中` : "";
+    matchHintElement.setAttribute("data-target-level", normalizedState.matchTargetLevel);
+    matchHintElement.setAttribute("aria-label", matchHintTooltip);
+    matchHintElement.setAttribute("title", matchHintTooltip);
+    matchHintElement.textContent = matchHintText;
+    if (normalizedState.isMatchHidden && normalizedState.matchSourceLabel) {
+      matchHintElement.style.display = "";
+    } else {
+      matchHintElement.style.display = "none";
+    }
   }
 }
 
@@ -434,6 +459,18 @@ export function createBacklinkDocumentListItemElement({
       event.preventDefault();
       event.stopPropagation();
       onStepContextLevel?.(documentLiElement, contextLevel);
+    });
+
+  documentLiElement
+    .querySelector(".backlink-context-match-hint")
+    ?.addEventListener("click", (event) => {
+      const targetLevel = event.currentTarget?.getAttribute("data-target-level");
+      if (!targetLevel) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onStepContextLevel?.(documentLiElement, targetLevel);
     });
 
   documentLiElement

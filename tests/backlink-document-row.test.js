@@ -102,6 +102,14 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
   };
   const stateGroupElement = { innerHTML: "" };
   const budgetHintElement = { textContent: "" };
+  const matchHintElement = {
+    attrs: {},
+    style: {},
+    textContent: "",
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+  };
   const documentLiElement = {
     attrs: {},
     setAttribute(name, value) {
@@ -118,6 +126,7 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
       if (selector === ".backlink-context-step-button.next") return nextContextButton;
       if (selector === ".backlink-context-state-group") return stateGroupElement;
       if (selector === ".backlink-context-budget-hint") return budgetHintElement;
+      if (selector === ".backlink-context-match-hint") return matchHintElement;
       return null;
     },
   };
@@ -441,4 +450,140 @@ test("buildBacklinkDocumentListItemHtml marks the last breadcrumb item as curren
     html,
     /backlink-breadcrumb__item--clickable backlink-breadcrumb__item--current" data-node-id="heading-2"/,
   );
+});
+
+test("buildBacklinkDocumentListItemHtml renders match hint tag and tooltip when match is outside current level", () => {
+  const html = buildBacklinkDocumentListItemHtml({
+    documentName: "Document B",
+    contextControlState: {
+      contextVisibilityLevel: "core",
+      levelLabel: "核心",
+      isMatchHidden: true,
+      matchSourceLabel: "后相邻块",
+      matchSummaryText: "后相邻块：匹配关键词的上下文段落",
+      matchTargetLevel: "nearby",
+      budgetHint: "",
+    },
+  });
+
+  assert.match(html, /backlink-context-match-hint/);
+  assert.match(html, /data-target-level="nearby"/);
+  assert.match(html, /后相邻块命中/);
+  assert.match(html, /title="后相邻块：匹配关键词的上下文段落"/);
+});
+
+test("updateBacklinkDocumentLiNavigation updates match hint tag, target level, and visibility style", () => {
+  const matchHintElement = {
+    attrs: {},
+    style: {},
+    textContent: "",
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+  };
+  const documentLiElement = {
+    attrs: {},
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+    querySelector(selector) {
+      if (selector === ".backlink-context-match-hint") return matchHintElement;
+      return null;
+    },
+  };
+
+  updateBacklinkDocumentLiNavigation(
+    documentLiElement,
+    {
+      progressText: "1/1",
+      backlinks: [{}],
+      activeBacklink: {
+        backlinkBlock: { id: "block-b" },
+      },
+    },
+    {
+      contextVisibilityLevel: "core",
+      levelLabel: "核心",
+      isMatchHidden: true,
+      matchSourceLabel: "列表子级",
+      matchSummaryText: "列表子级：命中子项描述",
+      matchTargetLevel: "nearby",
+    },
+  );
+
+  assert.equal(matchHintElement.attrs["data-target-level"], "nearby");
+  assert.equal(matchHintElement.attrs["title"], "列表子级：命中子项描述");
+  assert.equal(matchHintElement.textContent, "列表子级命中");
+  assert.equal(matchHintElement.style.display, "");
+
+  // 当档位切换到已覆盖命中的层级时，隐藏提示
+  updateBacklinkDocumentLiNavigation(
+    documentLiElement,
+    {
+      progressText: "1/1",
+      backlinks: [{}],
+      activeBacklink: {
+        backlinkBlock: { id: "block-b" },
+      },
+    },
+    {
+      contextVisibilityLevel: "nearby",
+      levelLabel: "近邻",
+      isMatchHidden: false,
+      matchSourceLabel: "",
+      matchSummaryText: "",
+      matchTargetLevel: "",
+    },
+  );
+
+  assert.equal(matchHintElement.style.display, "none");
+});
+
+test("createBacklinkDocumentListItemElement wires match hint click to switch to target level", () => {
+  const calls = [];
+  const listeners = {};
+  const matchHintButton = {
+    getAttribute(name) {
+      return name === "data-target-level" ? "nearby" : null;
+    },
+    addEventListener(type, handler) {
+      listeners[`match-hint:${type}`] = handler;
+    },
+  };
+  const documentLiElement = {
+    classList: { add() {} },
+    attrs: {},
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+    querySelector(selector) {
+      if (selector === ".backlink-context-match-hint") return matchHintButton;
+      return null;
+    },
+    addEventListener() {},
+  };
+
+  createBacklinkDocumentListItemElement({
+    documentGroup: {
+      documentId: "doc-x",
+      documentName: "Document X",
+    },
+    onStepContextLevel: (el, level) => calls.push(`step:${level}`),
+    contextControlState: {
+      isMatchHidden: true,
+      matchSourceLabel: "后相邻块",
+      matchTargetLevel: "nearby",
+    },
+    documentRef: {
+      createElement: () => documentLiElement,
+    },
+  });
+
+  listeners["match-hint:click"]({
+    preventDefault() {},
+    stopPropagation() {},
+    currentTarget: matchHintButton,
+  });
+
+  assert.deepEqual(calls, ["step:nearby"]);
 });

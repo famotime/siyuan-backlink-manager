@@ -30,11 +30,12 @@ test("buildBacklinkDocumentListItemHtml renders title aria text and progress tex
 
   assert.match(html, /Document A/);
   assert.match(html, /2\/3/);
-  assert.match(html, /aria-label="A{100}"/);
   assert.match(
     html,
-    /title="左键打开，右键右侧打开"/,
+    /aria-label="左键打开，右键右侧打开"/,
   );
+  assert.doesNotMatch(html, /title="左键打开，右键右侧打开"/);
+  assert.doesNotMatch(html, /aria-label="A{100}"/);
   assert.match(html, /backlink-document-header-row/);
   assert.match(html, /backlink-document-title-row/);
   assert.match(html, /backlink-document-nav-group/);
@@ -69,6 +70,9 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
     attrs: {},
     setAttribute(name, value) {
       this.attrs[name] = value;
+    },
+    removeAttribute(name) {
+      delete this.attrs[name];
     },
   };
   const breadcrumbElement = { innerHTML: "" };
@@ -145,11 +149,11 @@ test("updateBacklinkDocumentLiNavigation updates progress text, aria label, brea
 
   assert.equal(documentLiElement.attrs["data-backlink-block-id"], "block-a");
   assert.equal(progressElement.textContent, "1/1");
-  assert.equal(textElement.attrs["aria-label"], "content");
   assert.equal(
-    textElement.attrs.title,
+    textElement.attrs["aria-label"],
     "左键打开，右键右侧打开",
   );
+  assert.equal(textElement.attrs.title, undefined);
   assert.match(breadcrumbElement.innerHTML, /protyle-breadcrumb__item/);
   assert.match(breadcrumbElement.innerHTML, /data-node-id="heading-1"/);
   assert.match(breadcrumbElement.innerHTML, /1\. Skills 是什么/);

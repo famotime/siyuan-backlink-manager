@@ -164,7 +164,8 @@ export function buildBacklinkDocumentListItemHtml({
   contextControlState = {},
   i18n = {},
 } = {}) {
-  const truncatedAriaText = docAriaText ? docAriaText.substring(0, 100) : "";
+  const docTitleTooltip =
+    i18n?.docTitleTooltip || BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK;
   const progressTooltip = buildBacklinkProgressTooltip(progressText);
   const progressAriaAttr = progressTooltip
     ? ` aria-label="${progressTooltip}" title="${progressTooltip}"`
@@ -177,7 +178,7 @@ export function buildBacklinkDocumentListItemHtml({
 <svg class="b3-list-item__arrow b3-list-item__arrow--open" style="fill:none!important;"><use xlink:href="#iconBlChevronRight"></use></svg>
 </span>
 <svg class="b3-list-item__graphic popover__block" style="fill:none!important;"><use xlink:href="#iconFile"></use></svg>
-<span class="b3-list-item__text ariaLabel"  aria-label="${truncatedAriaText}" title="${i18n?.docTitleTooltip || BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK}"  >
+<span class="b3-list-item__text ariaLabel" aria-label="${docTitleTooltip}">
 ${documentName}
 </span>
 <span class="backlink-document-nav-group">
@@ -303,12 +304,9 @@ export function updateBacklinkDocumentLiNavigation(
   if (textElement) {
     textElement.setAttribute(
       "aria-label",
-      documentGroup.activeBacklink.backlinkBlock.content.substring(0, 100),
-    );
-    textElement.setAttribute(
-      "title",
       i18n?.docTitleTooltip || BACKLINK_DOCUMENT_TITLE_TOOLTIP_FALLBACK,
     );
+    textElement.removeAttribute?.("title");
   }
   if (breadcrumbElement) {
     const breadcrumbItems = buildBacklinkBreadcrumbItems(
@@ -367,7 +365,6 @@ export function createBacklinkDocumentListItemElement({
   );
   documentLiElement.innerHTML = buildBacklinkDocumentListItemHtml({
     documentName: documentGroup.documentName,
-    docAriaText: activeBacklink?.backlinkBlock?.content,
     progressText: documentGroup.progressText,
     contextControlState,
     breadcrumbItems: buildBacklinkBreadcrumbItems(activeBacklink),

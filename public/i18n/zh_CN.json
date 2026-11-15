@@ -64,7 +64,7 @@
     "menuOpenRight": "在右侧分屏打开",
     "menuOpenTab": "在新页签打开",
     "menuDeleteDoc": "删除文档",
-    "ingestMaterialAria": "移动内容至正文 (整块移动/划选切片)",
+    "ingestMaterialAria": "移动光标所在块或选中内容至编辑区",
     "noActiveTargetDocTip": "请先在工作区打开目标写作文档",
     "sliceSuccessTip": "已成功将选中片段移动至正文",
     "moveSuccessTip": "已将整块内容移动至正文",

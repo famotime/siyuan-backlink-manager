@@ -14,17 +14,37 @@ div.backlink-panel__area .sy__backlink .protyle-wysiwyg>[data-node-id]:last-chil
 div.backlink-panel__area .sy__backlink .list-item__document-name {
     line-height: normal;
     min-height: 28px;
-    padding: 6px 8px;
+    padding: 8px 12px 6px;
     display: block;
-    z-index: 0;
-    position: relative;
-    background-color: var(--b3-theme-surface);
+    z-index: 10;
+    position: sticky;
+    top: 0;
+    background-color: var(--b3-theme-surface) !important;
     text-align: left;
     border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--b3-border-color) 70%, transparent);
     color: var(--b3-theme-on-background);
-    margin: 8px 3px 1px;
-    border-radius: var(--b3-border-radius);
-    border-radius: 10px;
+    margin: 0;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    box-sizing: border-box;
+
+    &:hover,
+    &.b3-list-item--focus {
+        background-color: var(--b3-theme-surface) !important;
+        background-image: linear-gradient(var(--b3-list-hover), var(--b3-list-hover)) !important;
+    }
+}
+
+div.backlink-panel__area .sy__backlink .protyle-gutters {
+    z-index: 5 !important;
+}
+
+div.backlink-panel__area .sy__backlink .list-item__document-name.backlink-hide {
+    border-bottom: none;
+    border-radius: 9px;
 }
 
 div.backlink-panel__area .sy__backlink div.protyle {

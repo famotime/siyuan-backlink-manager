@@ -67,6 +67,7 @@ function addBacklinkPanelDock() {
         },
         init() {
             this.element.innerHTML = "";
+            this.element.classList.add("fn__flex-column", "backlink-panel-dock-host");
             backlinkPanelSvelte = new BacklinkPanelDockSvelte({
                 target: this.element,
                 props: {

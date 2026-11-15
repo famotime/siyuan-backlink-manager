@@ -194,12 +194,12 @@ export function buildBacklinkDocumentListItemHtml({
 <span style="padding-left: 4px;margin-right: 2px" class="b3-list-item__toggle b3-list-item__toggle--hl" aria-label="${i18n?.toggleDocAria || "展开/折叠文档"}">
 <svg class="b3-list-item__arrow b3-list-item__arrow--open" style="fill:none!important;"><use xlink:href="#iconBlChevronRight"></use></svg>
 </span>
-<svg class="b3-list-item__graphic popover__block" style="fill:none!important;"><use xlink:href="#iconFile"></use></svg>
+<svg class="b3-list-item__graphic" style="fill:none!important;"><use xlink:href="#iconFile"></use></svg>
 <span${docTitleAttrs}>
 ${documentName}
 </span>
 <span class="backlink-document-action-group">
-<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "移动内容至正文 (整块移动/划选切片)"}"><use xlink:href="#iconBlIngest"></use></svg>
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "移动光标所在块或选中内容至编辑区"}"><use xlink:href="#iconBlIngest"></use></svg>
 <svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${i18n?.deleteDocAria || "删除来源文档"}"><use xlink:href="#iconBlTrash"></use></svg>
 </span>
 <span class="backlink-document-nav-group">

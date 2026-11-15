@@ -114,7 +114,7 @@
 </script>
 
 {#if isMobile}
-    <div class="">
+    <div class="fn__flex-column backlink-panel-dock-container">
         <BacklinkFilterPanelPageSvelte
             bind:rootId
             {focusBlockId}
@@ -123,7 +123,7 @@
         />
     </div>
 {:else}
-    <div class="fn__flex-column">
+    <div class="fn__flex-column backlink-panel-dock-container">
         <BacklinkFilterPanelPageSvelte
             bind:rootId
             {focusBlockId}

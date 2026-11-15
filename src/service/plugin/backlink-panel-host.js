@@ -79,10 +79,10 @@ export function attachBacklinkPanelScrollCleanup({
     onCleanup?.();
   };
 
-  element.addEventListener("scroll", handleScroll);
+  element.addEventListener("scroll", handleScroll, true);
   return () => {
     if (typeof element.removeEventListener === "function") {
-      element.removeEventListener("scroll", handleScroll);
+      element.removeEventListener("scroll", handleScroll, true);
     }
   };
 }

@@ -224,6 +224,7 @@
 }
 
 .backlink-panel__area .backlink-card {
+    position: relative;
     margin-bottom: 12px;
     border-radius: 10px;
     background-color: var(--b3-theme-surface);
@@ -232,7 +233,20 @@
     transition: var(--backlink-transition);
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+}
+
+.backlink-panel__area .backlink-card > .list-item__document-name {
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+}
+
+.backlink-panel__area .backlink-card > .list-item__document-name.backlink-hide {
+    border-radius: 9px;
+}
+
+.backlink-panel__area .backlink-card > .backlink-document-body {
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
 }
 
 .backlink-panel__area .backlink-card:hover {
@@ -242,10 +256,22 @@
 
 .backlink-panel__area .list-item__document-name {
     display: block;
-    background-color: transparent;
+    background-color: var(--b3-theme-surface) !important;
     border: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--b3-border-color) 70%, transparent);
     padding: 8px 12px 6px;
     transition: var(--backlink-transition);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.backlink-panel__area .list-item__document-name:hover,
+.backlink-panel__area .list-item__document-name.b3-list-item--focus {
+    background-color: var(--b3-theme-surface) !important;
+    background-image: linear-gradient(var(--b3-list-hover), var(--b3-list-hover)) !important;
 }
 
 .backlink-panel__area .list-item__document-name.backlink-hide {
@@ -254,6 +280,8 @@
 }
 
 .backlink-panel__area .backlink-document-body {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     background-color: transparent;
@@ -739,7 +767,7 @@
     top: 0;
     text-align: center;
     padding: 0;
-    z-index: 3;
+    z-index: 20;
     background-color: var(--b3-theme-surface);
     border-radius: 10px;
     border: 1px solid var(--b3-border-color);
@@ -749,11 +777,72 @@
 
 .backlink-panel__area .backlink-results-panel__header {
     top: 0;
-    z-index: 3;
+    z-index: 20;
 }
 
 .backlink-panel__area .backlink-item-fadeout {
     opacity: 0 !important;
     transition: opacity 0.25s ease-out !important;
     pointer-events: none !important;
+}
+
+/* ==========================================================================
+   Dock 侧边栏布局：顶栏固定，列表独立滚动，文档卡片头部精准吸顶
+   ========================================================================== */
+.backlink-panel-dock-host,
+.dockPanel.sy__siyuan-backlink-managerbacklink-panel-dock {
+    height: 100% !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+
+.backlink-panel-dock-container {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex: 1;
+}
+
+.backlink-panel-dock-container .backlink-panel__area {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex: 1;
+}
+
+.backlink-panel-dock-container .backlink-panel__header {
+    flex-shrink: 0;
+    position: relative;
+    top: auto;
+    z-index: 20;
+    margin-bottom: 8px;
+}
+
+.backlink-panel-dock-container .backlinkList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+}
+
+.backlink-panel-dock-container .sy__backlink {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+}
+
+.backlink-panel-dock-container .sy__backlink > .fn__flex-1 {
+    overflow: visible;
+}
+
+.backlink-panel__area .sy__backlink .protyle-gutters {
+    z-index: 5 !important;
 }

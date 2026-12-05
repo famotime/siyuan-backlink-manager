@@ -7,6 +7,7 @@ import {
   markBacklinkDocumentVisibilityLevel,
 } from "./backlink-document-view-state.js";
 
+/** @param {any} [options] */
 export function createBacklinkPanelBulkActions({
   state,
   expandBacklinkDocument,

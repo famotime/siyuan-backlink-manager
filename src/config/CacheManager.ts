@@ -2,10 +2,6 @@ import type { BacklinkPanelFilterCriteria, IBacklinkFilterPanelData } from "../m
 import { CacheUtil, generateKey } from "../utils/cache-util.ts";
 import Instance from "../utils/Instance.ts";
 
-
-// 注意：DESTROY_BACKLINK_TAB_CACHE_KEY 仅作为内存缓存 key（不落盘），拼写可安全修正
-const DESTROY_BACKLINK_TAB_CACHE_KEY = "DESTROY_BACKLINK_TAB_CACHE_KEY"
-
 export class CacheManager {
 
 
@@ -18,8 +14,6 @@ export class CacheManager {
     private docBlocksOrdersCache: CacheUtil = new CacheUtil();
     private orderedSourceWindowBlocksCache: CacheUtil = new CacheUtil();
     private backlinkFilterPanelLastCriteriaCache: CacheUtil = new CacheUtil();
-    // 独立页签销毁记录缓存：服务于 issue #23 的「新窗口打开页签恢复」休眠方案（读取端在 TabService 中暂时注释）
-    private backlinkDestroyTabDocIdCache: CacheUtil = new CacheUtil();
 
     // 毫秒
     private dayTtl: number = 24 * 60 * 60 * 1000;
@@ -120,13 +114,5 @@ export class CacheManager {
     }
     public getBacklinkFilterPanelLastCriteria(rootId: string): BacklinkPanelFilterCriteria {
         return this.backlinkFilterPanelLastCriteriaCache.get(rootId);
-    }
-
-    public addBacklinkDestroyTabDocId(docId: string) {
-        this.backlinkDestroyTabDocIdCache.setByPrefix(DESTROY_BACKLINK_TAB_CACHE_KEY, docId, docId, 2 * 3600 * 1000);
-    }
-
-    public getAndRemoveBacklinkDestroyTabDocIdArray(): string[] {
-        return this.backlinkDestroyTabDocIdCache.popByPrefix(DESTROY_BACKLINK_TAB_CACHE_KEY);
     }
 }

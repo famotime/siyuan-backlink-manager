@@ -1,15 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-    preventBlurOnMouseDown,
     isSelectionInsideCard,
     getSelectedTextInCard,
     escapeContainerToTopBlockId,
     setLastActiveCursor,
     getLastActiveCursor,
     clearLastActiveCursor,
-    bindProtyleSession,
-    getBoundProtyleSession,
     resolveActiveLandingTarget,
     isMainEditorElement,
     trackSelectionToActiveCursor,
@@ -93,20 +90,6 @@ function matchesSelector(el, selector) {
     }
     return false;
 }
-
-test("preventBlurOnMouseDown calls preventDefault on valid event", () => {
-    let prevented = false;
-    const evt = {
-        preventDefault() {
-            prevented = true;
-        },
-    };
-    preventBlurOnMouseDown(evt);
-    assert.equal(prevented, true);
-
-    // 空事件不报错
-    assert.doesNotThrow(() => preventBlurOnMouseDown(null));
-});
 
 test("isSelectionInsideCard validates selection container boundaries correctly", () => {
     const card = createMockElement({ tagName: "div", classList: ["backlink-card"] });
@@ -264,13 +247,6 @@ test("cursor and session tracker state management", () => {
 
     clearLastActiveCursor();
     assert.equal(getLastActiveCursor(), null);
-
-    // 弱引用会话绑定
-    const sessionOwner = {};
-    const mockProtyle = { id: "protyle-inst-1" };
-    bindProtyleSession(sessionOwner, mockProtyle);
-    assert.equal(getBoundProtyleSession(sessionOwner), mockProtyle);
-    assert.equal(getBoundProtyleSession({}), null);
 });
 
 test("resolveActiveLandingTarget prioritizes active cursor over layout tab and default root", () => {

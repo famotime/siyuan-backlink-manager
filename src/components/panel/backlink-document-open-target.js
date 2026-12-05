@@ -100,7 +100,6 @@ export function resolveBacklinkDocumentPreClickOpenAreaFromWndElements({
 export function resolveBacklinkDocumentCtrlLeftClickOpenAreaFromCache({
   currentWndElement = null,
   cachedFocusedWndElement = null,
-  documentRef = globalThis.document,
 } = {}) {
   if (!cachedFocusedWndElement) {
     return "right";
@@ -197,7 +196,7 @@ export function getBacklinkDocumentMainAreaWnd({
   currentTab = null,
   windowRef = globalThis.window,
 } = {}) {
-  const centerLayout = windowRef?.siyuan?.layout?.centerLayout;
+  const centerLayout = /** @type {any} */ (windowRef)?.siyuan?.layout?.centerLayout;
   const wndArray = collectWndArray(centerLayout).filter((wnd) => wnd);
   if (wndArray.length <= 0) {
     return null;

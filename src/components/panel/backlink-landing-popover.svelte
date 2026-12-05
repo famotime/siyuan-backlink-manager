@@ -1,5 +1,6 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte";
+    import { EnvConfig } from "@/config/EnvConfig";
 
     export let visible: boolean = false;
     export let targetDocTitle: string = "";
@@ -10,11 +11,27 @@
     }>();
 
     let selectedIndex: number = 0;
-    const options: Array<{ id: "docEnd" | "docStart" | "activeSectionEnd"; label: string; desc: string }> = [
-        { id: "docEnd", label: "插入至文档末尾", desc: "在目标文档的最底部追加一个新段落" },
-        { id: "activeSectionEnd", label: "插入至当前活动章节末尾", desc: "追加在最后活跃小节之后" },
-        { id: "docStart", label: "插入至文档首部", desc: "紧随文档标题之后插入" },
+    $: i18n = EnvConfig.ins.i18n || {};
+    $: options = [
+        {
+            id: "docEnd" as const,
+            label: i18n.landingPosDocEnd || "插入至文档末尾",
+            desc: i18n.landingPosDocEndDesc || "在目标文档的最底部追加一个新段落",
+        },
+        {
+            id: "activeSectionEnd" as const,
+            label: i18n.landingPosActiveSectionEnd || "插入至当前活动章节末尾",
+            desc: i18n.landingPosActiveSectionEndDesc || "追加在最后活跃小节之后",
+        },
+        {
+            id: "docStart" as const,
+            label: i18n.landingPosDocStart || "插入至文档首部",
+            desc: i18n.landingPosDocStartDesc || "紧随文档标题之后插入",
+        },
     ];
+    $: if (visible) {
+        selectedIndex = 0;
+    }
 
     function handleKeydown(e: KeyboardEvent) {
         if (!visible) return;
@@ -55,7 +72,7 @@
         <div class="landing-popover__mask" on:click={handleCancel}></div>
         <div class="landing-popover__menu" role="menu">
             <div class="landing-popover__header">
-                <span class="landing-popover__title">选择插入落点</span>
+                <span class="landing-popover__title">{i18n.landingPopoverTitle || "选择插入落点"}</span>
                 {#if targetDocTitle}
                     <span class="landing-popover__target">（{targetDocTitle}）</span>
                 {/if}
@@ -76,7 +93,7 @@
                 {/each}
             </div>
             <div class="landing-popover__footer">
-                <span>↑↓ 切换 · Enter 确认 · Esc 取消</span>
+                <span>{i18n.landingPopoverFooter || "↑↓ 切换 · Enter 确认 · Esc 取消"}</span>
             </div>
         </div>
     </div>

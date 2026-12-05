@@ -474,6 +474,9 @@ test("buildBacklinkDocumentListItemHtml marks the last breadcrumb item as curren
     html,
     /backlink-breadcrumb__item--clickable backlink-breadcrumb__item--current" data-node-id="heading-2"/,
   );
+  assert.doesNotMatch(html, /backlink-breadcrumb-row[^>]*title=/);
+  assert.doesNotMatch(html, /backlink-breadcrumb__item[^>]*title=/);
+  assert.match(html, /backlink-breadcrumb__item ariaLabel[^>]*data-tooltip-encoding="none"/);
 });
 
 test("buildBacklinkDocumentListItemHtml renders match hint tag and tooltip when match is outside current level", () => {
@@ -493,7 +496,8 @@ test("buildBacklinkDocumentListItemHtml renders match hint tag and tooltip when 
   assert.match(html, /backlink-context-match-hint/);
   assert.match(html, /data-target-level="nearby"/);
   assert.match(html, /后相邻块命中/);
-  assert.match(html, /title="后相邻块：匹配关键词的上下文段落"/);
+  assert.match(html, /aria-label="后相邻块：匹配关键词的上下文段落"/);
+  assert.doesNotMatch(html, /backlink-context-match-hint[^>]*title=/);
 });
 
 test("updateBacklinkDocumentLiNavigation updates match hint tag, target level, and visibility style", () => {
@@ -536,7 +540,9 @@ test("updateBacklinkDocumentLiNavigation updates match hint tag, target level, a
   );
 
   assert.equal(matchHintElement.attrs["data-target-level"], "nearby");
-  assert.equal(matchHintElement.attrs["title"], "列表子级：命中子项描述");
+  assert.equal(matchHintElement.attrs["aria-label"], "列表子级：命中子项描述");
+  assert.equal(matchHintElement.attrs["data-tooltip-encoding"], "none");
+  assert.equal(matchHintElement.attrs["title"], undefined);
   assert.equal(matchHintElement.textContent, "列表子级命中");
   assert.equal(matchHintElement.style.display, "");
 

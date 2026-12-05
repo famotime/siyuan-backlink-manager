@@ -19,6 +19,13 @@ const BACKLINK_CONTEXT_PRESET_DEFAULTS = {
   },
 };
 
+export function getBacklinkContextPresetDefaults(preset = "balanced") {
+  const defaults =
+    BACKLINK_CONTEXT_PRESET_DEFAULTS[preset] ||
+    BACKLINK_CONTEXT_PRESET_DEFAULTS.balanced;
+  return { ...defaults };
+}
+
 const DEFAULT_SETTING_CONFIG = {
   dockDisplay: true,
   documentBottomDisplay: false,

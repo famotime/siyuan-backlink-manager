@@ -32,6 +32,21 @@ export async function getBlockKramdown(id: BlockId): Promise<IResGetBlockKramdow
     return request(url, data);
 }
 
+/**
+ * 批量获取块 Kramdown（对应内核 /api/block/getBlockKramdowns）
+ */
+export async function getBlockKramdowns(
+    ids: BlockId[],
+    mode: "md" | "textmark" = "md",
+): Promise<Record<string, string> | null> {
+    if (!Array.isArray(ids) || ids.length === 0) {
+        return {};
+    }
+    const url = '/api/block/getBlockKramdowns';
+    const res = await request(url, { ids, mode });
+    return res && typeof res === "object" ? res : null;
+}
+
 
 export async function getChildBlocks(id: BlockId): Promise<IResGetChildBlock[]> {
     let data = {
@@ -239,35 +254,6 @@ export async function getBacklinkDoc(defID: string, refTreeID: string, keyword: 
         containChildren: containChildren,
     }
     let url = '/api/ref/getBacklinkDoc';
-
-    return request(url, data);
-}
-
-/**
- *
-{
-  "sort": "3",
-  "mSort": "3",
-  "k": "",
-  "mk": "",
-  "id": "20240808122601-yuhti2c"
-}
- * @param id 文档ID，聚焦就是聚焦后的ID
- * @param k  反链关键字
- * @param mk 提及关键字
- * @param sort 反链排序
- * @param msort 提及排序
- * @returns
- */
-export async function getBacklink2(id: string, k: string, mk: string, sort: string, msort: string): Promise<any> {
-    let data = {
-        id: id,
-        k: k,
-        mk: mk,
-        sort: sort,
-        msort: msort,
-    }
-    let url = '/api/ref/getBacklink2';
 
     return request(url, data);
 }

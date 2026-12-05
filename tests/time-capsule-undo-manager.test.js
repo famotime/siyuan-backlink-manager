@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
     TimeCapsuleUndoManager,
     registerUndoCacheInvalidator,
-    getUndoCacheInvalidator,
 } from "../src/service/backlink/time-capsule-undo-manager.ts";
 
 test("TimeCapsuleUndoManager handles stack push, peek, pop and clear", () => {
@@ -275,5 +274,4 @@ test("TimeCapsuleUndoManager triggers cache invalidator on successful rollback",
     assert.deepEqual(invalidatedRoots, ["doc-source-abc", "doc-target-xyz"]);
 
     registerUndoCacheInvalidator(null);
-    assert.equal(getUndoCacheInvalidator(), null);
 });

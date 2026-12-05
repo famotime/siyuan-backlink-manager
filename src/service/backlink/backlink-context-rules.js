@@ -95,11 +95,29 @@ const DEFAULT_BACKLINK_CONTEXT_SOURCE_RULE = {
   matchPriority: 99,
 };
 
+const BACKLINK_CONTEXT_SOURCE_I18N_KEYS = {
+  self: "contextSourceSelf",
+  document: "contextSourceDocument",
+  parent: "contextSourceParent",
+  child_headline: "contextSourceChildHeadline",
+  child_list: "contextSourceChildList",
+  sibling_prev: "contextSourceSiblingPrev",
+  sibling_next: "contextSourceSiblingNext",
+  expanded: "contextSourceExpanded",
+};
+
 export function getBacklinkContextSourceRule(sourceType) {
   return (
     BACKLINK_CONTEXT_SOURCE_RULES[sourceType] ||
     DEFAULT_BACKLINK_CONTEXT_SOURCE_RULE
   );
+}
+
+/** 获取上下文来源的多语言展示标签（i18n 缺失时回退中文默认值） */
+export function getBacklinkContextSourceLabel(sourceType, i18n = {}) {
+  const rule = getBacklinkContextSourceRule(sourceType);
+  const key = BACKLINK_CONTEXT_SOURCE_I18N_KEYS[sourceType] || "contextSourceDefault";
+  return (key && i18n?.[key]) || rule.label;
 }
 
 export function getBacklinkContextVisibilityLevelOrder(level = "core") {

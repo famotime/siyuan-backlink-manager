@@ -1,202 +1,95 @@
-# Project Structure
+# 项目结构说明（Project Structure）
 
-## Overview
+## 概览
 
-`siyuan-backlink-manager` is a SiYuan plugin focused on filtered backlink browsing across three hosts:
-- document bottom panel
-- plugin tab
-- dock panel
+`siyuan-backlink-manager`（思源笔记反链管家插件）支持在以下宿主容器中渲染和管理反向链接：
 
-After the refactors on 2026-03-14 and 2026-11-09, the codebase is organized around four layers:
-- plugin bootstrap and host integration
-- backlink panel UI and UI helpers
-- backlink data assembly and filtering helpers
-- setting, config, and shared utilities
+- **文档底部（Document Bottom）**与**闪卡底部（Flashcard Bottom）**
+- **插件独立页签（Independent Tab）**
+- **右侧栏停靠面板（Dock Panel）**
 
-## Top-Level Map
+当前代码库按五层清晰分层，全部 `src/**/*.ts`、`src/**/*.js` 与 `src/**/*.svelte` 均已纳入 `tsconfig.json` 类型检查（`checkJs: true`）：
 
 ```text
+public/
+  i18n/                            中英文多语言词典（zh_CN.json / en_US.json）
 src/
-  index.ts                         Plugin bootstrap
-  index.scss                       Global styles
-  components/
-    dock/                          Dock UI
-    panel/                         Backlink panel UI and panel-specific helpers
-    setting/                       Settings dialog UI
-  config/                          Runtime singleton config and caches
-  i18n/                            Source i18n dictionaries
-  models/                          Data models and constants
+  index.ts                         插件生命周期入口与全局事件总线挂载
+  index.scss                       全局样式与插件主题变量覆写
+  styles/tokens.scss               UI 设计令牌（间距、圆角、字号等 CSS 变量）
+  config/                          环境配置单例 (EnvConfig) 与缓存管理 (CacheManager)
+  models/                          数据模型、默认设置结构、自定义 SVG 图标常量
   service/
-    backlink/                      Query, filtering, pagination, render-data assembly
-    plugin/                        Document/Tab/Dock host integration
-    setting/                       Settings persistence and criteria storage
-  types/                           Ambient type declarations
-  utils/                           Shared helpers
-tests/                             Node-based regression tests
-docs/                              Product and maintenance docs
+    backlink/                      SQL 查询、上下文窗口裁剪、关键字筛选、渲染组装、素材吸收与撤销
+    plugin/                        Document / Dock / Tab / TopBar 四类宿主集成与生命周期管理
+    setting/                       插件设置持久化、预设解析与文档过滤条件属性存取
+  components/
+    dock/                          Dock 侧栏容器与文档切换协同
+    panel/                         反链面板 Svelte 组件、控制器子域、Protyle DOM 与光标追踪
+    setting/                       设置弹窗及 Switch / Select / Number 表单控件
+  types/                           全局环境类型声明
+  utils/                           思源内核 API 封装、HTML/JSON/字符串/缓存/日志/Tooltip 等纯工具
+tests/                             基于 node:test 的回归单元测试套件
+docs/                              功能说明、设计与规范文档
+scripts/                           本地开发软链、安装与打包校验脚本
 ```
 
-## Module Responsibilities
+---
 
-### Bootstrap
+## 核心目录与模块职责
 
-- `src/index.ts`
-  Registers plugin lifecycle hooks and initializes `SettingService`, `DocumentService`, `DockService`, `TabService`, and `TopBarService`.
+### 1. 插件入口与配置缓存 (`src/index.ts`, `src/config/`)
 
-### Backlink Panel UI
+- `src/index.ts`: 注册自定义图标，依次初始化 `SettingService` → `DockService` → `TabService` → `TopBarService` → `DocumentService`；绑定全局 `ws-main`（同步失效文档缓存）、`switch-protyle`、`selectionchange`（主编辑区/卡片光标追踪），并在卸载时销毁全部服务与监听。
+- `src/config/EnvConfig.ts`: 插件实例、App 对象、i18n 词典、移动端检测与最近文档 ID 单例。
+- `src/config/CacheManager.ts`: 统一管理反链基础数据缓存、`getBacklinkDoc` 缓存、文档块序缓存、源窗口块缓存、最后筛选条件缓存及防抖失效定时器。
 
-- `src/components/panel/backlink-filter-panel-page.svelte`
-  Thin panel shell that now wires state, lifecycle, and child components in under 500 lines.
-- `src/components/panel/backlink-filter-panel-controls.svelte`
-  Filter-panel child component for current-document blocks, related blocks, backlink-document filters, and saved criteria.
-- `src/components/panel/backlink-results-panel.svelte`
-  Backlink-result child component for header controls, pagination, and the Protyle host list container.
-- `src/components/panel/backlink-document-interaction.js`
-  Click-action routing and Protyle render option selection.
-- `src/components/panel/backlink-cursor-tracker.js`
-  Cursor and selection tracking subdomain: provides `mousedown.preventDefault` focus lock, validates card-contained selections, manages split-screen session references, and performs selective AST container escaping for tables/codeblocks.
-- `src/components/panel/backlink-panel-controller-ingest.js`
-  Ingest interaction subdomain: handles action button clicks and `Ctrl+Enter` keybinding, orchestrates dual-mode execution (slice vs move), heading cascade checks, and undo notifications.
-- `src/components/panel/backlink-undo-snackbar.svelte`
-  Dynamic countdown undo snackbar component with progress bar and undo trigger.
-- `src/components/panel/backlink-cascade-confirm-dialog.svelte`
-  Heading cascade move warning modal that intercepts multi-child moves and offers extract-title-only fallback.
-- `src/components/panel/backlink-landing-popover.svelte`
-  Lightweight target landing position selector for split-screen and lost-cursor workflows.
-- `src/components/panel/backlink-document-navigation.js`
-  Grouping backlinks by document and cyclic in-document navigation.
-- `src/components/panel/backlink-document-row.js`
-  Backlink document-row HTML (target section, context control row, navigation state refresh, and DOM event wiring helpers). Breadcrumb construction was extracted to `backlink-breadcrumb.js`.
-- `src/components/panel/backlink-breadcrumb.js`
-  Breadcrumb subdomain: builds heading-level breadcrumb items from backlink `blockPaths`, collapses long trails, and renders breadcrumb HTML. One-way dependency from `backlink-document-row.js`.
-- `src/components/panel/backlink-document-open-target.js`
-  Open-area decision helpers: window/tab layout resolution, pre-click open-area resolution, and main-area tab activation.
-- `src/components/panel/backlink-opened-document.js`
-  Opened-document subdomain: locates already-opened editors via the layout model tree with DOM fallback, activates their tabs, and navigates to blocks without reopening tabs.
-- `src/components/panel/backlink-panel-query-params.js`
-  Filter-query reset, include/exclude toggling, and saved-criteria restore helpers extracted from the Svelte component.
-- `src/components/panel/backlink-panel-controller.js`
-  Controller helper that centralizes data loading, Protyle rendering orchestration, document visibility actions, and saved-criteria handlers.
-- `src/components/panel/backlink-document-view-state.js`
-  Fold/full-view/active-index state helpers for document-level rendering.
-- `src/components/panel/backlink-panel-header.js`
-  Pagination header view-model and summary text helpers.
-- `src/components/panel/backlink-panel-formatting.js`
-  Highlight keyword sanitization and aria-label formatting helpers.
-- `src/components/panel/backlink-protyle-dom.js`
-  DOM-level breadcrumb navigation, list folding/expansion by depth or id set, and Protyle state capture. Source-window visibility trimming was extracted to `backlink-protyle-visibility.js`.
-- `src/components/panel/backlink-protyle-visibility.js`
-  Source-window visibility subdomain: hides blocks outside the active context window, unfolds ancestors of visible blocks, and trims include/exclude list-item children.
-- `src/components/panel/backlink-protyle-rendering.js`
-  Protyle render orchestration helpers for state sync, grouped document rendering, and post-create DOM application.
-- `src/components/panel/backlink-filter-panel-page.css`
-  Shared panel CSS extracted from the Svelte shell so child components can reuse the same presentation.
+### 2. 反链面板 UI 与控制器 (`src/components/panel/`, `src/components/dock/`)
 
-### Backlink Data Layer
+- **核心 Svelte 组件**：
+  - `backlink-filter-panel-page.svelte`: 反链面板薄壳，连接响应式桥接状态与控制器生命周期，挂载提示条与确认弹窗。
+  - `backlink-results-panel.svelte`: 顶栏搜索、排序下拉、全部展开/折叠及全局 4 档上下文控制栏。
+  - `backlink-undo-snackbar.svelte`: 素材吸收后展示 10 秒倒计时反馈条与一键撤销入口。
+  - `backlink-cascade-confirm-dialog.svelte`: 移动包含子块的标题时弹出级联迁移警告（支持“连同子块迁移”与“仅抽取标题文字”）。
+  - `backlink-landing-popover.svelte`: 主编辑区未检测到明确光标落点时引导选择插入位置（文档末尾 / 活动章节末尾 / 文档首部）。
+  - `components/dock/backlink-filter-panel-dock.svelte` & `backlink-dock-coordinator.js`: Dock 栏容器，负责移动端适配与宿主尺寸响应。
+- **控制器与协调子域 (`backlink-panel-controller*.js`)**：
+  - `backlink-panel-controller.js`: 主控制器组装中心，汇总初始化、渲染、导航、批处理、删除、吸收及右键菜单。
+  - `backlink-panel-controller-init.js` / `-data.js` / `-rendering.js` / `-composition.js` / `-runtime.js`: 代际令牌并发守卫（`async-generation.ts`）、分批渲染、懒加载与编辑状态同步。
+  - `backlink-panel-controller-actions.js` / `-bulk.js` / `-navigation.js` / `-open-actions.js`: 关键词防抖、全局上下文档位切换、文档内反链上下条轮播、面包屑跳转及多栏页签打开目标解析。
+  - `backlink-panel-controller-ingest.js` & `backlink-cursor-tracker.js`: 划词切片 vs 整块移动双模式调度、跨笔记本安全门控、Undo 快照记录及 AST 容器边界逃逸（表格/代码块/公式块）。
+- **DOM 与渲染辅助**：
+  - `backlink-document-row.js` & `backlink-breadcrumb.js`: 文档标题行、控制条、目标块引用卡片与面包屑 HTML 渲染。
+  - `backlink-protyle-dom.js`、`backlink-protyle-visibility.js`、`backlink-protyle-rendering.js`: 多宿主隔离的 `IntersectionObserver` 懒加载、`Protyle` 编辑器实例化与滚动后按源窗口裁剪可见块。
+  - `backlink-document-open-target.js`、`backlink-opened-document.js`、`backlink-document-interaction.js`、`backlink-document-deletion.js`、`backlink-document-view-state.js`、`backlink-document-navigation.js`、`backlink-document-editor-targets.js`、`backlink-panel-header.js`、`backlink-panel-focus-refresh.js`、`backlink-panel-formatting.js`、`backlink-panel-query-params.js`、`backlink-panel-refresh.js`: 打开窗格解析、已有页签聚焦复用、删除源文档与高亮格式化等纯辅助。
 
-- `src/service/backlink/backlink-ingest-service.ts`
-  Core material ingestion and physical block refactoring service: handles Markdown syntax boundary alignment (snap-to-boundary), IAL retention, full-selection empty block downgrades, heading cascade detection, cryptographic/read-only security guards, and atomic transaction execution.
-- `src/service/backlink/time-capsule-undo-manager.ts`
-  Time-capsule undo manager: maintains in-memory and sessionStorage transaction stacks, performs dirty-check protection by comparing block `updated` timestamps, and dispatches reverse rollback operations with debounced cache invalidation.
+### 3. 核心反链数据管线与素材服务 (`src/service/backlink/`)
 
-- `src/service/backlink/backlink-data.ts`
-  Main orchestration entry for backlink panel data and render data, now reduced below 500 lines and focused on public orchestration only. The fetch-stage dependency wiring is shared by the first-render and turn-page paths via `createBacklinkFetchStageDeps`.
-- `src/service/backlink/backlink-def-blocks.js`
-  Definition-block sorting and filter-state helpers used by the panel filter UI.
-- `src/service/backlink/backlink-document-pagination.js`
-  Document-based pagination helper.
-- `src/service/backlink/backlink-filtering.js`
-  Query cleanup, definition-block filtering, and backlink-document filtering helpers.
-- `src/service/backlink/backlink-markdown.js`
-  Markdown ref parsing, anchor extraction, and search-syntax helpers shared by backlink data assembly and models.
-- `src/service/backlink/backlink-panel-data-assembly.js`
-  Assembly helper that composes base-data collectors and builders into the final backlink panel data object.
-- `src/service/backlink/backlink-panel-base-data-builder.js`
-  Base-data builder helpers for current-document anchor enrichment, related-block materialization, source-document materialization, and backlink-node document attachment.
-- `src/service/backlink/backlink-panel-data-collectors.js`
-  Collector helpers for backlink blocks, headline child blocks, list-item trees, and parent blocks inside the base-data assembly flow.
-- `src/service/backlink/backlink-query-loaders.js`
-  Query-preparation and SQL-loading helpers for backlink blocks, child blocks, parent blocks, and related block metadata.
-- `src/service/backlink/backlink-render-data.js`
-  Cache-backed backlink document loading, backlink-node validation, and render-data sorting helpers.
-- `src/service/backlink/backlink-sql.ts`
-  SQL builders used by the backlink queries.
+- `backlink-data.ts`: 公共调度入口（`getBacklinkPanelData`、`getBacklinkPanelRenderData`）。
+- `backlink-sql.ts`、`backlink-query-loaders.js`、`backlink-query-loader-siblings.js`: SQL 查询反链块与兄弟块，并通过思源批量接口 `getBlockKramdowns` + 精确文档块序 `getDocBlocksOrders` 组装上下文依赖。
+- `backlink-panel-data-collectors.js`（及 `-core.js`、`-context.js`、`-helpers.js`）、`backlink-panel-base-data-builder.js`、`backlink-panel-data-assembly.js`: 收集并组装基础节点与关联定义块。
+- `backlink-source-window.js`（及 `-planner.js`、`-structure.js`、`-loader.js`、`-ordering.js`）: 计算 Core / Nearby / Extended / Full 四级真实文档连续上下文窗口。
+- `backlink-context.js`（及 `-rules.js`、`-meta.js`、`-budget.js`、`-match.js`）: 构建结构化上下文切片包、执行字符与节点数预算裁剪及高亮/命中提示。
+- `backlink-filtering.js`、`backlink-render-data.js`、`backlink-render-data-dom.js`、`backlink-data-pipeline.js`、`backlink-data-fetch-stage.js`、`backlink-markdown.js`、`backlink-content-sanitize.js`、`backlink-target-resolver.js`、`backlink-document-pagination.js`: 多词搜索语法过滤、排序、数据组装与内容净化。
+- `backlink-ingest-service.ts` & `time-capsule-undo-manager.ts`: Kramdown 边界对齐切片计算、只读/加密笔记本迁移守卫、块移动/切片原子事务执行，以及基于 `sessionStorage` 和 `updated` 脏数据检测的时光胶囊撤销栈。
 
-### Plugin Hosts
+### 4. 宿主服务与设置 (`src/service/plugin/`, `src/service/setting/`, `src/components/setting/`)
 
-- `src/service/plugin/DocumentService.ts`
-  Mounts and destroys the document-bottom panel, and delegates editor-title-icon menu handling to `document-title-icon-menus.js`.
-- `src/service/plugin/document-title-icon-menus.js`
-  Editor-title-icon menu subdomain: registers the "Backlink Manager" submenu (reset / always-show / always-hide per-document bottom panel) with host-injected refresh and destroy actions.
-- `src/service/plugin/TabService.ts`
-  Opens the backlink panel in a plugin tab.
-- `src/service/plugin/DockServices.ts`
-  Creates the dock host.
-- `src/service/plugin/backlink-panel-host.js`
-  Shared host helper for panel props, scroll cleanup, and panel teardown.
-- `src/service/plugin/TopBarService.ts`
-  Top-bar entry for opening the backlink panel tab.
+- `DocumentService.ts`、`document-title-icon-menus.js`、`document-backlink-host-lifecycle.js`、`document-bottom-display.js`、`document-protyle-guard.js`: 基于 `ResizeObserver` 与 `MutationObserver` 的事件驱动排版同步，管理文档底部及闪卡底部反链面板与文档标题右键菜单。
+- `DockServices.ts`、`TabService.ts`、`TopBarService.ts`、`backlink-panel-host.js`: 管理右下角 Dock 入口（`⌥⇧B`）、独立反链页签（`⌥⇧T`）及受 `topBarDisplay` 开关动态控制的顶栏图标。
+- `SettingService.ts`、`setting-config-resolver.js`、`BacklinkPanelFilterCriteriaService.ts`、`criteria-serialize.ts`: 插件设置读取/持久化、旧配置键自动迁移与文档块属性持久化。
+- `components/setting/setting-page.svelte`（及 `setting-item.svelte`、`setting-util.ts`、`inputs/setting-{switch,select,input}.svelte`）: 基于多语言的插件设置界面。
 
-### Models
+---
 
-- `src/models/backlink-model.ts`
-  Type definitions for backlink panel data and query params. Behavior-bearing classes were extracted to dedicated files and re-exported here so legacy import paths keep working.
-- `src/models/list-item-tree-node.ts`
-  `ListItemTreeNode`: rebuilds list-item hierarchy from `parentIdPath`, resolves ref-block ids per node, and supports keyword matching plus include/exclude id propagation.
-- `src/models/backlink-panel-filter-criteria.ts`
-  `BacklinkPanelFilterCriteria`: persisted filter query params plus filter-view expand state.
+## 测试与自动化门禁
 
-### Settings
-
-- `src/service/setting/SettingService.ts`
-  Runtime setting access and persistence.
-- `src/service/setting/setting-config-resolver.js`
-  Default-setting resolution and persistence-change checks.
-- `src/service/setting/BacklinkPanelFilterCriteriaService.ts`
-  Saved criteria and document-level attribute persistence.
-
-## Tests
-
-Current automated tests are in `tests/` and cover:
-- build directory resolution
-- document click and render interaction helpers
-- document grouping and navigation
-- document-based pagination
-- panel controller-adjacent query-param helpers
-- panel header formatting/state helpers
-- document view state helpers
-- document row helpers and breadcrumb construction
-- Protyle DOM helpers and source-window visibility trimming
-- Protyle rendering helpers
-- opened-document lookup, tab activation, and block navigation
-- list-item tree node building, keyword matching, and include/exclude propagation
-- backlink filtering helpers
-- backlink markdown parsing helpers
-- backlink panel base-data builder helpers
-- backlink panel data collector helpers
-- backlink panel data assembly helpers
-- backlink data pipeline and fetch-stage dependency wiring guards
-- backlink query-loader helpers
-- backlink render-data helpers
-- panel host lifecycle helpers
-- panel query-parameter helpers
-- editor-title-icon menu handlers
-- document-bottom host lifecycle and focus-sync guards
-- setting config resolution helpers
-- cursor tracking, selection boundary containment, and container escaping
-- slice diff calculation, Markdown syntax boundary alignment, and ingest transactions
-- time-capsule undo manager, dirty checks, and reverse rollbacks
-- cache manager debounce invalidation
-- ingest controller dual-mode interactions and keybindings
-
-Run the suite with:
+所有核心模块均配有 `tests/*.test.js` 回归测试（基于 Node.js 原生 `node:test` 直跑 `.ts` 源码）：
 
 ```bash
-node --test tests/*.test.js
+pnpm test             # 运行全部回归测试
+pnpm run typecheck    # 全仓 TypeScript + checkJs 类型检查
+pnpm run build        # 生产构建并校验 package.zip 产物
 ```
 
-## Notes
-
-- `README.md` and this document were added during the refactor workflow on 2026-03-14.
-- The 2026-11-09 refactor extracted `backlink-protyle-visibility.js`, `backlink-breadcrumb.js`, `backlink-opened-document.js`, `list-item-tree-node.ts`, `backlink-panel-filter-criteria.ts`, and `document-title-icon-menus.js` from their larger host modules; deduplicated the fetch-stage dependency wiring in `backlink-data.ts`; fixed internal misspellings in `DocumentService.ts`; and removed dead code (empty `BacklinkService.ts`, commented `console.log` lines). See `docs/refactor-plan.md` for the full log.
-- The build currently succeeds, with only the upstream Dart Sass legacy API deprecation warning remaining.
+GitHub Release 工作流（`.github/workflows/release.yml`）在打 Tag 发布前强制执行 `pnpm run typecheck`、`pnpm test`、`pnpm run build` 与 `pnpm run verify:package`。

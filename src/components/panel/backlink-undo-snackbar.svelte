@@ -1,10 +1,14 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte";
+    import { EnvConfig } from "@/config/EnvConfig";
 
     export let visible: boolean = false;
-    export let message: string = "已成功吸收素材至正文";
+    export let message: string = "";
     export let durationSeconds: number = 10;
     export let triggerCount: number = 0;
+
+    $: i18n = EnvConfig.ins.i18n || {};
+    $: resolvedMessage = message || i18n.sliceSuccessTip || "已成功吸收素材至正文";
 
     const dispatch = createEventDispatcher<{
         undo: void;
@@ -73,14 +77,18 @@
         <div class="snackbar-progress-bar" style="width: {progressPercent}%"></div>
         <div class="snackbar-content">
             <span class="snackbar-icon">↩</span>
-            <span class="snackbar-message">{message}</span>
+            <span class="snackbar-message">{resolvedMessage}</span>
             <span class="snackbar-countdown">({remainingSeconds}s)</span>
         </div>
         <div class="snackbar-actions">
             <button class="b3-button b3-button--text snackbar-undo-btn" on:click={handleUndo}>
-                撤销 (Undo)
+                {i18n.undoAction || "撤销"}
             </button>
-            <button class="b3-button b3-button--cancel snackbar-close-btn" on:click={handleDismiss} title="关闭">
+            <button
+                class="b3-button b3-button--cancel b3-tooltips b3-tooltips__n snackbar-close-btn"
+                on:click={handleDismiss}
+                aria-label={i18n.closeAction || "关闭"}
+            >
                 ✕
             </button>
         </div>

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { performMaterialIngest } from "../src/components/panel/backlink-panel-controller-ingest.js";
+import {
+    performMaterialIngest,
+    resolveTargetInsertionAnchor,
+} from "../src/components/panel/backlink-panel-controller-ingest.js";
 import { timeCapsuleUndoManager } from "../src/service/backlink/time-capsule-undo-manager.ts";
 import { clearLastActiveCursor, setLastActiveCursor } from "../src/components/panel/backlink-cursor-tracker.js";
 
@@ -410,4 +413,137 @@ test("performMaterialIngest forwards headingTitle to cascade dialog and records 
     await capturedDialog.onExtractTitleOnly();
     assert.equal(snackbarCount, 1);
     assert.equal(timeCapsuleUndoManager.getUndoStack().length, 1);
+});
+
+test("resolveTargetInsertionAnchor handles docStart, activeSectionEnd and docEnd", () => {
+    const children = [
+        { id: "h1-a", type: "h", subType: "h1" },
+        { id: "p-1", type: "p" },
+        { id: "h2-a", type: "h", subType: "h2" },
+        { id: "p-2", type: "p" },
+        { id: "h1-b", type: "h", subType: "h1" },
+        { id: "p-3", type: "p" },
+    ];
+
+    assert.deepEqual(
+        resolveTargetInsertionAnchor({ position: "docStart", targetRootId: "doc-1", childBlocks: children }),
+        { targetPreviousId: "", targetParentId: "doc-1" },
+    );
+
+    assert.deepEqual(
+        resolveTargetInsertionAnchor({
+            position: "activeSectionEnd",
+            targetRootId: "doc-1",
+            childBlocks: children,
+            activeHeadingBlockId: "h1-a",
+        }),
+        { targetPreviousId: "p-2", targetParentId: "" },
+    );
+
+    assert.deepEqual(
+        resolveTargetInsertionAnchor({ position: "docEnd", targetRootId: "doc-1", childBlocks: children }),
+        { targetPreviousId: "p-3", targetParentId: "" },
+    );
+});
+
+test("performMaterialIngest enforces verifyNotebookIngestGuards before mutating blocks", async () => {
+    clearLastActiveCursor();
+    setLastActiveCursor({ rootId: "target-plain-doc", blockId: "target-anchor" });
+
+    let moved = false;
+    let blockedMsg = "";
+    const res = await performMaterialIngest({
+        documentGroup: {
+            documentId: "src-crypto-doc",
+            activeBacklink: { backlinkBlock: { id: "src-b-1", box: "box-crypto" } },
+        },
+        documentLiElement: { contains: () => false },
+        state: { rootId: "target-plain-doc" },
+        windowRef: { getSelection: () => ({ isCollapsed: true }) },
+        showMessageFn: (msg) => { blockedMsg = msg; },
+        apiOverrides: {
+            sql: async () => [
+                { id: "src-b-1", box: "box-crypto", parent_id: "src-crypto-doc" },
+                { id: "target-plain-doc", box: "box-plain", parent_id: "" },
+            ],
+            getNotebookConf: async (boxId) => ({
+                conf: { encrypted: boxId === "box-crypto", closed: false },
+            }),
+            moveBlock: async () => {
+                moved = true;
+                return true;
+            },
+        },
+    });
+
+    assert.equal(res.success, false);
+    assert.equal(res.reason, "CRYPTO_BARRIER");
+    assert.equal(moved, false);
+    assert.ok(blockedMsg.includes("加密密码盒"));
+});
+
+test("performMaterialIngest invokes landing popover and records source position & target updated timestamp in undo", async () => {
+    clearLastActiveCursor();
+    timeCapsuleUndoManager.clearUndoStack();
+
+    let popoverPrompted = false;
+    let moveArgs = null;
+
+    const cancelRes = await performMaterialIngest({
+        documentGroup: {
+            documentId: "src-doc-1",
+            activeBacklink: { backlinkBlock: { id: "src-b-2" } },
+        },
+        documentLiElement: { contains: () => false },
+        state: { rootId: "target-doc-1" },
+        windowRef: { getSelection: () => ({ isCollapsed: true }) },
+        onSelectLandingPosition: async () => null,
+        apiOverrides: { getHeadingChildrenIDs: async () => [] },
+    });
+    assert.equal(cancelRes.success, false);
+    assert.equal(cancelRes.reason, "CANCELLED_BY_USER");
+
+    const okRes = await performMaterialIngest({
+        documentGroup: {
+            documentId: "src-doc-1",
+            activeBacklink: { backlinkBlock: { id: "src-b-2" } },
+        },
+        documentLiElement: { contains: () => false },
+        state: { rootId: "target-doc-1" },
+        windowRef: { getSelection: () => ({ isCollapsed: true }) },
+        onSelectLandingPosition: async () => {
+            popoverPrompted = true;
+            return "docStart";
+        },
+        apiOverrides: {
+            sql: async () => [
+                { id: "src-b-2", box: "box-1", parent_id: "src-list-item-1" },
+                { id: "target-doc-1", box: "box-1", parent_id: "" },
+            ],
+            getNotebookConf: async () => ({ conf: { encrypted: false, closed: false } }),
+            getChildBlocks: async (parentId) => {
+                if (parentId === "src-list-item-1") {
+                    return [{ id: "src-b-1" }, { id: "src-b-2" }];
+                }
+                return [];
+            },
+            getHeadingChildrenIDs: async () => [],
+            moveBlock: async (id, prevId, parentId) => {
+                moveArgs = { id, prevId, parentId };
+                return true;
+            },
+            getBlockAttrs: async () => ({ updated: "20261205224500" }),
+        },
+    });
+
+    assert.equal(popoverPrompted, true);
+    assert.equal(okRes.success, true);
+    assert.deepEqual(moveArgs, { id: "src-b-2", prevId: undefined, parentId: "target-doc-1" });
+
+    const undoRecord = timeCapsuleUndoManager.peekUndoRecord();
+    assert.equal(undoRecord?.targetBlockInitialUpdated, "20261205224500");
+    assert.deepEqual(undoRecord?.moveData, {
+        srcParentId: "src-list-item-1",
+        srcPreviousId: "src-b-1",
+    });
 });

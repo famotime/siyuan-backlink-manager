@@ -1,4 +1,4 @@
-import { getBacklink2, getBacklinkDoc, getBatchBlockIdIndex, getBlockKramdown, getChildBlocks, getDocBlocksOrders, sql } from "@/utils/api";
+import { getBacklinkDoc, getBatchBlockIdIndex, getBlockKramdown, getBlockKramdowns, getChildBlocks, getDocBlocksOrders, sql } from "@/utils/api";
 import {
     generateGetBacklinkBlockArraySql,
     generateGetListItemSubMarkdownArraySql,
@@ -139,10 +139,9 @@ function createBacklinkFetchStageDeps(
                     return targetElement?.outerHTML || "";
                 },
                 longestCommonSubstring,
-                triggerIncompleteBacklinkFetch: (currentRootId, sourceNodes, backlinks) => {
+                triggerIncompleteBacklinkFetch: (_currentRootId, sourceNodes, backlinks) => {
                     logBacklinkDebug("反链管家插件 疑似 getBacklinkDoc 接口数据不全，如果清除缓存刷新后还是不全，请反馈开发者。 ");
                     logBacklinkDebug("backlinkBlockNodeArray ", sourceNodes, " ,backlinkDcoDataResult ", backlinks);
-                    getBacklink2(currentRootId, "", "", "3", "3");
                 },
             },
         }),
@@ -317,6 +316,8 @@ export async function getBacklinkPanelData(
         {
             generateGetBacklinkSiblingBlockArraySql,
             generateGetListItemSubMarkdownArraySql,
+            getBlockKramdowns,
+            getBlockKramdown,
             docOrdersPromise,
             getChildBlocks,
             sql,

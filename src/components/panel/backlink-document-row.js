@@ -7,7 +7,6 @@ import { renderIcon } from "../../utils/svg-icon.ts";
 import { buildBacklinkProgressTooltip } from "../../utils/tooltip.ts";
 import { getBlockTypeIconHref } from "../../utils/icon-util.ts";
 import {
-  buildBacklinkBreadcrumbFullPath,
   buildBacklinkBreadcrumbItems,
   buildBacklinkBreadcrumbItemsHtml,
 } from "./backlink-breadcrumb.js";
@@ -27,6 +26,10 @@ function escapeHtmlText(value = "") {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * @param {any} [targetBlock]
+ * @param {any} [i18n]
+ */
 export function buildBacklinkTargetBlockItemHtml(targetBlock = {}, i18n = {}) {
   const blockId = String(targetBlock?.id || "").trim();
   const rootId = String(targetBlock?.rootId || targetBlock?.root_id || "").trim();
@@ -41,9 +44,14 @@ export function buildBacklinkTargetBlockItemHtml(targetBlock = {}, i18n = {}) {
   const tooltipText = `${displayContent}${i18n?.clickToLocate || "（点击跳转定位）"}`;
   const escapedTooltip = escapeHtmlAttr(tooltipText);
 
-  return `<div class="backlink-target-card b3-tooltips b3-tooltips__s" data-target-block-id="${escapeHtmlAttr(blockId)}" data-target-root-id="${escapeHtmlAttr(rootId)}" data-target-type="${escapeHtmlAttr(blockType)}" aria-label="${escapedTooltip}" title="${escapedTooltip}"><svg class="b3-list-item__graphic backlink-target-card__icon" style="fill:none!important;"><use xlink:href="${iconHref}"></use></svg><span class="backlink-target-card__text">${escapeHtmlText(displayContent)}</span></div>`;
+  return `<div class="backlink-target-card b3-tooltips b3-tooltips__s" data-target-block-id="${escapeHtmlAttr(blockId)}" data-target-root-id="${escapeHtmlAttr(rootId)}" data-target-type="${escapeHtmlAttr(blockType)}" aria-label="${escapedTooltip}"><svg class="b3-list-item__graphic backlink-target-card__icon" style="fill:none!important;"><use xlink:href="${iconHref}"></use></svg><span class="backlink-target-card__text">${escapeHtmlText(displayContent)}</span></div>`;
 }
 
+/**
+ * @param {any} [targetBlocks]
+ * @param {boolean} [showReferencedTargetBlock]
+ * @param {any} [i18n]
+ */
 export function buildBacklinkTargetSectionHtml(
   targetBlocks = [],
   showReferencedTargetBlock = false,
@@ -116,6 +124,10 @@ export function updateBacklinkTargetSection(
   }
 }
 
+/**
+ * @param {any} [contextControlState]
+ * @param {any} [i18n]
+ */
 function normalizeBacklinkContextControlState(contextControlState = {}, i18n = {}) {
   const contextVisibilityLevel =
     contextControlState.contextVisibilityLevel || "core";
@@ -154,6 +166,10 @@ function buildBacklinkContextStateGroupHtml(contextVisibilityLevel = "core", i18
   }).join("");
 }
 
+/**
+ * @param {any} [contextControlState]
+ * @param {any} [i18n]
+ */
 function buildBacklinkContextControlRowHtml(contextControlState = {}, i18n = {}) {
   const normalizedState = normalizeBacklinkContextControlState(
     contextControlState,
@@ -161,8 +177,10 @@ function buildBacklinkContextControlRowHtml(contextControlState = {}, i18n = {})
   );
   const previousDisabledAttr = normalizedState.previousDisabled ? " disabled" : "";
   const nextDisabledAttr = normalizedState.nextDisabled ? " disabled" : "";
-  const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中，点击展开` : "");
-  const matchHintText = normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中` : "";
+  const matchHintTooltipTemplate = i18n?.contextMatchHintTooltip || "${x}命中，点击展开";
+  const matchHintLabelTemplate = i18n?.contextMatchHintLabel || "${x}命中";
+  const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? matchHintTooltipTemplate.replace("${x}", normalizedState.matchSourceLabel) : "");
+  const matchHintText = normalizedState.matchSourceLabel ? matchHintLabelTemplate.replace("${x}", normalizedState.matchSourceLabel) : "";
   const matchHintStyle = normalizedState.isMatchHidden && normalizedState.matchSourceLabel ? "" : " display: none;";
 
   return `
@@ -174,11 +192,12 @@ ${renderIcon("iconBlChevronLeft")}
 <button type="button" class="block__icon ariaLabel backlink-context-step-button next" aria-label="${escapeHtmlAttr(i18n?.stepNextLevelAria || "切换到下一个上下文层级")}"${nextDisabledAttr}>
 ${renderIcon("iconBlChevronRight")}
 </button>
-<span class="b3-list-item__meta ariaLabel backlink-context-match-hint" data-target-level="${escapeHtmlAttr(normalizedState.matchTargetLevel)}" aria-label="${escapeHtmlAttr(matchHintTooltip)}" title="${escapeHtmlAttr(matchHintTooltip)}" style="${matchHintStyle}">${escapeHtmlText(matchHintText)}</span>
+<span class="b3-list-item__meta ariaLabel backlink-context-match-hint" data-tooltip-encoding="none" data-target-level="${escapeHtmlAttr(normalizedState.matchTargetLevel)}" aria-label="${escapeHtmlAttr(matchHintTooltip)}" style="${matchHintStyle}">${escapeHtmlText(matchHintText)}</span>
 <span class="b3-list-item__meta backlink-context-budget-hint">${escapeHtmlText(normalizedState.budgetHint)}</span>
 </div>`;
 }
 
+/** @param {any} [options] */
 export function buildBacklinkDocumentListItemHtml({
   documentName = "",
   progressText = "",
@@ -190,10 +209,10 @@ export function buildBacklinkDocumentListItemHtml({
   const docTitleAttrs = trimmedDocName
     ? ` class="b3-list-item__text ariaLabel" data-position="parentE" data-tooltip-encoding="none" data-delay="200" aria-label="${escapeHtmlAttr(trimmedDocName)}"`
     : ` class="b3-list-item__text"`;
-  const progressTooltip = buildBacklinkProgressTooltip(progressText);
+  const progressTooltip = buildBacklinkProgressTooltip(progressText, i18n);
   const escapedProgressTooltip = escapeHtmlAttr(progressTooltip);
   const progressAriaAttr = progressTooltip
-    ? ` aria-label="${escapedProgressTooltip}" title="${escapedProgressTooltip}"`
+    ? ` aria-label="${escapedProgressTooltip}"`
     : "";
 
   return `
@@ -217,15 +236,18 @@ ${escapeHtmlText(documentName)}
 </span>
 </div>
 ${buildBacklinkContextControlRowHtml(contextControlState, i18n)}
-<div class="protyle-breadcrumb__bar protyle-breadcrumb__bar--nowrap backlink-breadcrumb-row" title="${escapeHtmlAttr(buildBacklinkBreadcrumbFullPath(
-    breadcrumbItems,
-  ))}">${buildBacklinkBreadcrumbItemsHtml(
+<div class="protyle-breadcrumb__bar protyle-breadcrumb__bar--nowrap backlink-breadcrumb-row">${buildBacklinkBreadcrumbItemsHtml(
     breadcrumbItems,
   )}</div>
 </div>
 `;
 }
 
+/**
+ * @param {any} documentLiElement
+ * @param {any} [contextControlState]
+ * @param {any} [i18n]
+ */
 function updateBacklinkContextControlRow(
   documentLiElement,
   contextControlState = {},
@@ -292,11 +314,14 @@ function updateBacklinkContextControlRow(
     budgetHintElement.textContent = normalizedState.budgetHint;
   }
   if (matchHintElement) {
-    const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中，点击展开` : "");
-    const matchHintText = normalizedState.matchSourceLabel ? `${normalizedState.matchSourceLabel}命中` : "";
+    const matchHintTooltipTemplate = i18n?.contextMatchHintTooltip || "${x}命中，点击展开";
+    const matchHintLabelTemplate = i18n?.contextMatchHintLabel || "${x}命中";
+    const matchHintTooltip = normalizedState.matchSummaryText || (normalizedState.matchSourceLabel ? matchHintTooltipTemplate.replace("${x}", normalizedState.matchSourceLabel) : "");
+    const matchHintText = normalizedState.matchSourceLabel ? matchHintLabelTemplate.replace("${x}", normalizedState.matchSourceLabel) : "";
+    matchHintElement.setAttribute("data-tooltip-encoding", "none");
     matchHintElement.setAttribute("data-target-level", normalizedState.matchTargetLevel);
     matchHintElement.setAttribute("aria-label", matchHintTooltip);
-    matchHintElement.setAttribute("title", matchHintTooltip);
+    matchHintElement.removeAttribute?.("title");
     matchHintElement.textContent = matchHintText;
     if (normalizedState.isMatchHidden && normalizedState.matchSourceLabel) {
       matchHintElement.style.display = "";
@@ -306,6 +331,12 @@ function updateBacklinkContextControlRow(
   }
 }
 
+/**
+ * @param {any} documentLiElement
+ * @param {any} documentGroup
+ * @param {any} [contextControlState]
+ * @param {any} [options]
+ */
 export function updateBacklinkDocumentLiNavigation(
   documentLiElement,
   documentGroup,
@@ -337,13 +368,16 @@ export function updateBacklinkDocumentLiNavigation(
   );
   if (progressElement) {
     progressElement.textContent = documentGroup.progressText;
-    // 同步补齐进度 tooltip（如 "第 1 条 / 共 3 条反链"）
+    // 同步补齐进度 tooltip（如 "第 1 条 / 共 3 条反链"），移除 title 避免双气泡
     const progressTooltip = buildBacklinkProgressTooltip(
       documentGroup.progressText,
+      i18n,
     );
+    progressElement.removeAttribute?.("title");
     if (progressTooltip) {
       progressElement.setAttribute?.("aria-label", progressTooltip);
-      progressElement.setAttribute?.("title", progressTooltip);
+    } else {
+      progressElement.removeAttribute?.("aria-label");
     }
   }
   if (textElement) {
@@ -371,11 +405,7 @@ export function updateBacklinkDocumentLiNavigation(
       documentGroup.activeBacklink,
     );
     breadcrumbElement.innerHTML = buildBacklinkBreadcrumbItemsHtml(breadcrumbItems);
-    // 悬停展示完整路径
-    breadcrumbElement.setAttribute?.(
-      "title",
-      buildBacklinkBreadcrumbFullPath(breadcrumbItems),
-    );
+    breadcrumbElement.removeAttribute?.("title");
   }
   updateBacklinkContextControlRow(documentLiElement, contextControlState, i18n);
   updateBacklinkTargetSection(
@@ -389,11 +419,11 @@ export function updateBacklinkDocumentLiNavigation(
   nextButton?.classList.toggle("disabled", disableNavigation);
 }
 
+/** @param {any} [options] */
 export function createBacklinkDocumentListItemElement({
   documentGroup,
   i18n = {},
   contextControlState = {},
-  showReferencedTargetBlock = false,
   parentElement,
   documentRef = globalThis.document,
   onDocumentClick,
@@ -403,7 +433,6 @@ export function createBacklinkDocumentListItemElement({
   onNavigate,
   onStepContextLevel,
   onBreadcrumbNavigate,
-  onTargetBlockClick,
   onDeleteDocument,
   onIngestMaterial,
 } = {}) {

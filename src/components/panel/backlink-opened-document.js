@@ -11,7 +11,7 @@ export function findOpenedDocumentInfo(
   }
 
   // 1. 尝试从 window.siyuan.layout.center 模型树中检索 Tab
-  const center = windowRef?.siyuan?.layout?.center;
+  const center = /** @type {any} */ (windowRef)?.siyuan?.layout?.center;
   if (center) {
     const tabs = [];
     const collectTabs = (node) => {
@@ -166,6 +166,9 @@ export function activateOpenedDocumentTab(
  * - 如果是具体块，平滑滚动居中定位并触发高亮闪烁动画
  * - 返回 true 表示成功定位（无需重复打开新 Tab）
  */
+/**
+ * @param {any} [options]
+ */
 export function navigateToOpenedDocumentBlock({
   rootId,
   blockId,
@@ -184,7 +187,7 @@ export function navigateToOpenedDocumentBlock({
     return false;
   }
 
-  const { tab, editorElement, protyle } = docInfo;
+  const { editorElement, protyle } = docInfo;
 
   // 1. 激活并聚焦该 Tab
   activateOpenedDocumentTab(docInfo, documentRef);

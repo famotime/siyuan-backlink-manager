@@ -5,6 +5,7 @@ import {
 
 import {
   BACKLINK_CONTEXT_VISIBILITY_LEVELS as BACKLINK_CONTEXT_LEVEL_ORDER,
+  getBacklinkContextSourceLabel,
   getBacklinkContextSourceRule,
   getBacklinkContextVisibilityLevelOrder,
 } from "../../service/backlink/backlink-context-rules.js";
@@ -87,16 +88,18 @@ export function cycleBacklinkContextLevel(level = "core", direction = "next") {
   return BACKLINK_CONTEXT_LEVEL_ORDER[nextIndex];
 }
 
+/** @param {any} [options] */
 export function buildBacklinkContextControlState({
   contextVisibilityLevel = "core",
   activeBacklink = null,
+  i18n = {},
 } = {}) {
   const normalizedLevel = normalizeBacklinkContextLevel(contextVisibilityLevel);
   const nextLevel = getNextBacklinkContextLevel(normalizedLevel);
-  const nextLevelLabel = getBacklinkContextLevelLabel(nextLevel);
+  const nextLevelLabel = getBacklinkContextLevelLabel(nextLevel, i18n);
 
   const contextBundle = activeBacklink?.contextBundle || null;
-  const matchMeta = getBacklinkContextMatchMeta(contextBundle);
+  const matchMeta = getBacklinkContextMatchMeta(contextBundle, { i18n });
   let isMatchHidden = false;
   let matchSourceLabel = "";
   let matchSummaryText = "";
@@ -109,7 +112,9 @@ export function buildBacklinkContextControlState({
     const matchOrder = getBacklinkContextVisibilityLevelOrder(matchLevel);
     if (matchOrder > currentOrder) {
       isMatchHidden = true;
-      matchSourceLabel = matchMeta.matchSourceLabel || matchRule.label;
+      matchSourceLabel =
+        matchMeta.matchSourceLabel ||
+        getBacklinkContextSourceLabel(matchMeta.primaryMatchSourceType, i18n);
       matchSummaryText = matchMeta.matchSummaryText || "";
       matchTargetLevel = matchLevel;
     }
@@ -117,17 +122,22 @@ export function buildBacklinkContextControlState({
 
   return {
     contextVisibilityLevel: normalizedLevel,
-    levelLabel: getBacklinkContextLevelLabel(normalizedLevel),
+    levelLabel: getBacklinkContextLevelLabel(normalizedLevel, i18n),
     nextLevelLabel,
-    nextActionText: normalizedLevel === "full" ? "" : `下一步：${nextLevelLabel}`,
+    nextActionText:
+      normalizedLevel === "full"
+        ? ""
+        : (i18n?.contextNextActionPrefix || "下一步：${x}").replace("${x}", nextLevelLabel),
     visibleSourceSummary: buildBacklinkVisibleSourceSummary({
       contextVisibilityLevel: normalizedLevel,
       contextBundle,
+      i18n,
     }),
     budgetHint: buildBacklinkContextBudgetHint({
       contextVisibilityLevel: normalizedLevel,
       contextBundle,
       activeBacklink,
+      i18n,
     }),
     isMatchHidden,
     matchSourceLabel,

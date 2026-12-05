@@ -16,8 +16,10 @@ export const BACKLINK_DOCUMENT_RENDER_CONFIG = {
 };
 
 
+/**
+ * @param {any} [options]
+ */
 export function getBacklinkDocumentClickAction({
-  ctrlKey = false,
   targetRole = "other",
 } = {}) {
   if (targetRole === "toggle") {
@@ -61,9 +63,11 @@ export function shouldHandleBacklinkDocumentClick({
   return targetRole !== "toggle" && targetRole !== "delete" && targetRole !== "ingest";
 }
 
+/**
+ * @param {any} [sourceWindow]
+ */
 function getBacklinkSourceWindowRenderMode(
   sourceWindow = null,
-  visibilityLevel = "core",
 ) {
   if (sourceWindow?.renderMode) {
     return sourceWindow.renderMode;
@@ -72,12 +76,14 @@ function getBacklinkSourceWindowRenderMode(
   return "scroll";
 }
 
+/**
+ * @param {any} [options]
+ */
 export function buildBacklinkDocumentRenderOptions({
   documentId,
   activeBacklink,
   contextVisibilityLevel = "core",
   showFullDocument = false,
-  deps = {},
 } = {}) {
   const normalizedVisibilityLevel =
     BACKLINK_CONTEXT_VISIBILITY_LEVEL_ORDER.includes(contextVisibilityLevel)
@@ -85,6 +91,7 @@ export function buildBacklinkDocumentRenderOptions({
       : "core";
   const useFullDocument =
     showFullDocument || normalizedVisibilityLevel === "full";
+  /** @type {any} */
   const options = {
     blockId: documentId,
     render: { ...BACKLINK_DOCUMENT_RENDER_CONFIG },
@@ -100,9 +107,9 @@ export function buildBacklinkDocumentRenderOptions({
   );
   const sourceWindowRenderMode = getBacklinkSourceWindowRenderMode(
     sourceWindow,
-    normalizedVisibilityLevel,
   );
   if (!useFullDocument && normalizedVisibilityLevel === "core" && sourceWindow) {
+    /** @type {any} */
     const sourceWindowIdentity = getBacklinkSourceWindowIdentity(sourceWindow) || {};
     if (sourceWindowRenderMode === "document") {
       return options;
@@ -140,8 +147,10 @@ export function buildBacklinkDocumentRenderOptions({
     return options;
   }
   if (!useFullDocument && sourceWindow) {
+    /** @type {any} */
     const sourceWindowIdentity = getBacklinkSourceWindowIdentity(sourceWindow) || {};
     const bodyRange = getBacklinkSourceWindowBodyRange(sourceWindow);
+    /** @type {any} */
     const scrollAttr = {
       rootId: sourceWindowIdentity.rootId || documentId,
       startId: bodyRange?.startBlockId || "",

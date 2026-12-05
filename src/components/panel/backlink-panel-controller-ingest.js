@@ -16,14 +16,176 @@ import {
     checkHeadingCascade,
     executeSliceIngest,
     executeMoveIngest,
+    verifyNotebookIngestGuards,
 } from "../../service/backlink/backlink-ingest-service.ts";
 import { timeCapsuleUndoManager } from "../../service/backlink/time-capsule-undo-manager.ts";
 import { CacheManager } from "../../config/CacheManager.ts";
-import { getChildBlocks } from "../../utils/api.ts";
+import {
+    getBlockAttrs,
+    getChildBlocks,
+    getNotebookConf,
+    sql,
+} from "../../utils/api.ts";
 import { logError } from "../../utils/logger.ts";
+
+function escapeSqlLiteral(value = "") {
+    return String(value ?? "").replace(/'/g, "''");
+}
+
+/**
+ * 依据用户选定的落点模式与目标文档子块列表，计算最终插入锚点（previousID / parentID）
+ * 遵循思源内核 insertBlock / moveBlock 约定：previousID 省略且传入 parentID 时插入父块开头
+ * @param {any} [options]
+ */
+export function resolveTargetInsertionAnchor({
+    position = "docEnd",
+    targetRootId = "",
+    childBlocks = [],
+    activeHeadingBlockId = "",
+} = {}) {
+    const blocks = Array.isArray(childBlocks) ? childBlocks : [];
+    if (position === "docStart" || blocks.length === 0) {
+        return {
+            targetPreviousId: "",
+            targetParentId: targetRootId,
+        };
+    }
+
+    if (position === "activeSectionEnd") {
+        // 优先使用外部定位的活跃标题；否则回溯目标文档中的最后一个标题块
+        let headingIndex = -1;
+        if (activeHeadingBlockId) {
+            headingIndex = blocks.findIndex((b) => b?.id === activeHeadingBlockId);
+        }
+        if (headingIndex < 0) {
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                if (blocks[i]?.type === "h") {
+                    headingIndex = i;
+                    break;
+                }
+            }
+        }
+        if (headingIndex >= 0) {
+            const headingSubType = String(blocks[headingIndex]?.subType || "");
+            const headingLevel = Number(headingSubType.replace(/^h/i, "")) || 6;
+            let sectionEndIndex = headingIndex;
+            for (let i = headingIndex + 1; i < blocks.length; i++) {
+                if (blocks[i]?.type === "h") {
+                    const nextLevel =
+                        Number(String(blocks[i]?.subType || "").replace(/^h/i, "")) || 6;
+                    if (nextLevel <= headingLevel) {
+                        break;
+                    }
+                }
+                sectionEndIndex = i;
+            }
+            const anchorId = blocks[sectionEndIndex]?.id || "";
+            if (anchorId) {
+                return { targetPreviousId: anchorId, targetParentId: "" };
+            }
+        }
+    }
+
+    const tailId = blocks[blocks.length - 1]?.id || "";
+    if (tailId) {
+        return { targetPreviousId: tailId, targetParentId: "" };
+    }
+    return { targetPreviousId: "", targetParentId: targetRootId };
+}
+
+/**
+ * 从 Protyle 实例 DOM 中尝试定位最后一个标题块 ID（作为活动章节参照）
+ */
+function findLastHeadingBlockIdFromProtyle(protyle) {
+    const wysiwyg = protyle?.wysiwyg?.element;
+    const headingEls = wysiwyg?.querySelectorAll?.('[data-type="NodeHeading"][data-node-id]');
+    if (!headingEls || headingEls.length === 0) {
+        return "";
+    }
+    return headingEls[headingEls.length - 1]?.getAttribute?.("data-node-id") || "";
+}
+
+/**
+ * 批量读取源块与目标文档元数据（所属笔记本 box、源块 parent_id 等）
+ * @param {any} [options]
+ */
+async function fetchIngestBlockMetadata({
+    sourceBlockId,
+    targetRootId,
+    sqlFn = sql,
+} = {}) {
+    const ids = Array.from(new Set([sourceBlockId, targetRootId].filter(Boolean)));
+    if (ids.length === 0 || typeof sqlFn !== "function") {
+        return { sourceBlockRow: null, targetDocRow: null };
+    }
+    try {
+        const idListSql = ids.map((id) => `'${escapeSqlLiteral(id)}'`).join(", ");
+        const rows = await sqlFn(
+            `SELECT id, box, parent_id, root_id, updated FROM blocks WHERE id IN (${idListSql})`,
+        );
+        if (!Array.isArray(rows)) {
+            return { sourceBlockRow: null, targetDocRow: null };
+        }
+        return {
+            sourceBlockRow: rows.find((row) => row?.id === sourceBlockId) || null,
+            targetDocRow: rows.find((row) => row?.id === targetRootId) || null,
+        };
+    } catch (error) {
+        logError("查询写入块元数据失败:", error);
+        return { sourceBlockRow: null, targetDocRow: null };
+    }
+}
+
+/**
+ * 捕获源块在移动或抽空前的位置快照（父块 ID 与直接前序兄弟块 ID）
+ * @param {any} [options]
+ */
+async function captureSourcePositionSnapshot({
+    sourceBlockId,
+    fallbackParentId,
+    getChildBlocksFn = getChildBlocks,
+} = {}) {
+    const srcParentId = fallbackParentId || "";
+    let srcPreviousId = "";
+    if (!srcParentId || typeof getChildBlocksFn !== "function") {
+        return { srcParentId, srcPreviousId };
+    }
+    try {
+        const siblings = await getChildBlocksFn(srcParentId);
+        if (Array.isArray(siblings)) {
+            const idx = siblings.findIndex((item) => item?.id === sourceBlockId);
+            if (idx > 0) {
+                srcPreviousId = siblings[idx - 1]?.id || "";
+            }
+        }
+    } catch (error) {
+        logError("捕获源块前序位置失败:", error);
+    }
+    return { srcParentId, srcPreviousId };
+}
+
+/**
+ * 读取目标块的最新 updated 时间戳，供 TimeCapsuleUndoManager 脏数据检查使用
+ */
+async function captureTargetUpdatedTimestamp(
+    blockId,
+    getBlockAttrsFn = getBlockAttrs,
+) {
+    if (!blockId || typeof getBlockAttrsFn !== "function") {
+        return "";
+    }
+    try {
+        const attrs = await getBlockAttrsFn(blockId);
+        return attrs?.updated || "";
+    } catch (error) {
+        logError("读取目标块时间戳失败:", error);
+        return "";
+    }
+}
 
 /**
  * 核心素材吸收动作处理
+ * @param {any} [options]
  */
 export async function performMaterialIngest({
     documentGroup,
@@ -34,12 +196,13 @@ export async function performMaterialIngest({
     windowRef = globalThis.window,
     onShowSnackbar = null,
     onShowCascadeDialog = null,
+    onSelectLandingPosition = null,
     showMessageFn = null,
     apiOverrides = {},
 } = {}) {
     const showMsg = showMessageFn || windowRef?.siyuan?.showMessage || (() => {});
     if (!documentGroup) {
-        showMsg("无效的来源文档数据");
+        showMsg(i18n?.ingestInvalidGroupTip || "无效的来源文档数据");
         return { success: false, reason: "INVALID_GROUP" };
     }
 
@@ -70,7 +233,7 @@ export async function performMaterialIngest({
     const sourceBlockElement = sourceResolution.sourceBlockElement;
 
     if (!sourceBlockId) {
-        showMsg("未定位到待吸收的来源反链块");
+        showMsg(i18n?.ingestNoSourceBlockTip || "未定位到待吸收的来源反链块");
         return { success: false, reason: "NO_SOURCE_BLOCK" };
     }
 
@@ -88,6 +251,60 @@ export async function performMaterialIngest({
         return { success: false, reason: "NO_TARGET_DOC" };
     }
 
+    const sqlFn = apiOverrides.sql || sql;
+    const getChildBlocksFn = apiOverrides.getChildBlocks || getChildBlocks;
+    const getNotebookConfFn = apiOverrides.getNotebookConf || getNotebookConf;
+    const getBlockAttrsFn = apiOverrides.getBlockAttrs || getBlockAttrs;
+
+    // 1.5 查询源块与目标文档元数据：执行跨笔记本安全门控 + 准备源位置快照
+    const { sourceBlockRow, targetDocRow } = await fetchIngestBlockMetadata({
+        sourceBlockId,
+        targetRootId,
+        sqlFn,
+    });
+    const sourceNotebookId =
+        sourceBlockRow?.box ||
+        (sourceBlockId === activeBacklink?.backlinkBlock?.id ? activeBacklink?.backlinkBlock?.box : "") ||
+        documentGroup?.documentBlock?.box ||
+        "";
+    const targetNotebookId =
+        targetDocRow?.box ||
+        landingTarget?.protyle?.block?.box ||
+        "";
+
+    const securityGuardRes = await verifyNotebookIngestGuards(
+        sourceNotebookId,
+        targetNotebookId,
+        getNotebookConfFn,
+    );
+    if (!securityGuardRes.allowed) {
+        const blockedMsg =
+            securityGuardRes.reason === "crypto_barrier"
+                ? i18n?.ingestCryptoBarrierBlocked || securityGuardRes.message
+                : i18n?.ingestReadOnlyBlocked || securityGuardRes.message;
+        showMsg(blockedMsg || "当前笔记本安全策略禁止迁移此内容");
+        return {
+            success: false,
+            reason:
+                securityGuardRes.reason === "crypto_barrier"
+                    ? "CRYPTO_BARRIER"
+                    : "READ_ONLY",
+            error: blockedMsg,
+        };
+    }
+
+    const fallbackParentId =
+        sourceBlockRow?.parent_id ||
+        (sourceBlockId === activeBacklink?.backlinkBlock?.id
+            ? activeBacklink?.backlinkBlock?.parent_id
+            : "") ||
+        sourceRootId;
+    const sourcePositionSnapshot = await captureSourcePositionSnapshot({
+        sourceBlockId,
+        fallbackParentId,
+        getChildBlocksFn,
+    });
+
     let targetPreviousId = "";
     let targetParentId = "";
 
@@ -96,22 +313,43 @@ export async function performMaterialIngest({
         targetPreviousId = landingTarget.blockId;
     }
 
-    // 若当前主文档未捕获到具体光标块，寻找当前主文档的末尾块作为 previousID（确保新内容追加在正文末尾）
+    // 若当前主文档未捕获到具体光标块：
+    // - 接入了落点选择器回调时弹出位置选择器，由用户选择 docEnd / activeSectionEnd / docStart；
+    // - 未提供回调（如单元测试或无 UI 调用）时默认退化为追加到目标文档末尾
     if (!targetPreviousId) {
-        const getChildBlocksFn = apiOverrides.getChildBlocks || getChildBlocks;
-        try {
-            const childBlocks = await getChildBlocksFn(targetRootId);
-            if (Array.isArray(childBlocks) && childBlocks.length > 0) {
-                targetPreviousId = childBlocks[childBlocks.length - 1].id;
+        let selectedPosition = "docEnd";
+        if (typeof onSelectLandingPosition === "function") {
+            const picked = await onSelectLandingPosition({
+                targetRootId,
+                targetDocTitle:
+                    landingTarget?.targetTitle ||
+                    targetDocRow?.content ||
+                    "",
+            });
+            if (!picked) {
+                return { success: false, reason: "CANCELLED_BY_USER" };
             }
-        } catch (e) {
-            logError("获取目标文档末尾块失败:", e);
+            selectedPosition = picked;
         }
-    }
 
-    // 若目标文档完全为空（无任何子块），则以目标文档本身为 parentID 作为首块插入
-    if (!targetPreviousId) {
-        targetParentId = targetRootId;
+        let childBlocks = [];
+        if (selectedPosition !== "docStart") {
+            try {
+                const fetched = await getChildBlocksFn(targetRootId);
+                childBlocks = Array.isArray(fetched) ? fetched : [];
+            } catch (e) {
+                logError("获取目标文档子块失败:", e);
+            }
+        }
+
+        const anchor = resolveTargetInsertionAnchor({
+            position: selectedPosition,
+            targetRootId,
+            childBlocks,
+            activeHeadingBlockId: findLastHeadingBlockIdFromProtyle(landingTarget?.protyle),
+        });
+        targetPreviousId = anchor.targetPreviousId;
+        targetParentId = anchor.targetParentId;
     }
 
     // 2. 选区切片模式处理
@@ -125,25 +363,31 @@ export async function performMaterialIngest({
         });
 
         if (!res.success) {
-            showMsg(res.errorMessage || "提取片段失败");
+            showMsg(res.errorMessage || i18n?.ingestSliceFailedTip || "提取片段失败");
             return { success: false, reason: "SLICE_FAILED", error: res.errorMessage };
         }
+
+        const targetBlockInitialUpdated = await captureTargetUpdatedTimestamp(
+            res.newBlockId || "",
+            getBlockAttrsFn,
+        );
 
         // 压入撤销栈
         const undoRecord = {
             id: `undo_slice_${Date.now()}`,
-            type: "slice",
+            type: /** @type {"slice"} */ ("slice"),
             timestamp: Date.now(),
             sourceRootId,
             targetRootId,
             blockId: res.newBlockId || "",
+            ...(targetBlockInitialUpdated ? { targetBlockInitialUpdated } : {}),
             originalData: {
                 srcBlockId: sourceBlockId,
                 originalKramdown: res.originalKramdown || "",
                 insertedBlockId: res.newBlockId || "",
                 wasDeleted: Boolean(res.wasDeleted),
-                srcPreviousId: "",
-                srcParentId: sourceRootId,
+                srcPreviousId: sourcePositionSnapshot.srcPreviousId,
+                srcParentId: sourcePositionSnapshot.srcParentId,
             },
         };
         timeCapsuleUndoManager.pushUndoRecord(undoRecord);
@@ -222,23 +466,28 @@ export async function performMaterialIngest({
                         apiOverrides,
                     });
                     if (!sliceRes.success) {
-                        showMsg(sliceRes.errorMessage || "提取标题失败");
+                        showMsg(sliceRes.errorMessage || i18n?.ingestExtractTitleFailedTip || "提取标题失败");
                         return;
                     }
+                    const targetBlockInitialUpdated = await captureTargetUpdatedTimestamp(
+                        sliceRes.newBlockId || "",
+                        getBlockAttrsFn,
+                    );
                     const undoRecord = {
                         id: `undo_slice_${Date.now()}`,
-                        type: "slice",
+                        type: /** @type {"slice"} */ ("slice"),
                         timestamp: Date.now(),
                         sourceRootId,
                         targetRootId,
                         blockId: sliceRes.newBlockId || "",
+                        ...(targetBlockInitialUpdated ? { targetBlockInitialUpdated } : {}),
                         originalData: {
                             srcBlockId: sourceBlockId,
                             originalKramdown: sliceRes.originalKramdown || "",
                             insertedBlockId: sliceRes.newBlockId || "",
                             wasDeleted: Boolean(sliceRes.wasDeleted),
-                            srcPreviousId: "",
-                            srcParentId: sourceRootId,
+                            srcPreviousId: sourcePositionSnapshot.srcPreviousId,
+                            srcParentId: sourcePositionSnapshot.srcParentId,
                         },
                     };
                     timeCapsuleUndoManager.pushUndoRecord(undoRecord);
@@ -263,20 +512,26 @@ export async function performMaterialIngest({
         });
 
         if (!moveRes.success) {
-            showMsg(moveRes.errorMessage || "整块移动失败");
+            showMsg(moveRes.errorMessage || i18n?.ingestMoveFailedTip || "整块移动失败");
             return { success: false, reason: "MOVE_FAILED", error: moveRes.errorMessage };
         }
 
+        const targetBlockInitialUpdated = await captureTargetUpdatedTimestamp(
+            sourceBlockId,
+            getBlockAttrsFn,
+        );
+
         const undoRecord = {
             id: `undo_move_${Date.now()}`,
-            type: "move",
+            type: /** @type {"move"} */ ("move"),
             timestamp: Date.now(),
             sourceRootId,
             targetRootId,
             blockId: sourceBlockId,
+            ...(targetBlockInitialUpdated ? { targetBlockInitialUpdated } : {}),
             moveData: {
-                srcPreviousId: "",
-                srcParentId: sourceRootId,
+                srcPreviousId: sourcePositionSnapshot.srcPreviousId,
+                srcParentId: sourcePositionSnapshot.srcParentId,
             },
         };
         timeCapsuleUndoManager.pushUndoRecord(undoRecord);

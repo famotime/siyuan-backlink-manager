@@ -59,6 +59,13 @@ Therefore, I set a rather restrained principle for Backlink Manager's interactio
 
 ![image](https://raw.githubusercontent.com/famotime/siyuan-backlink-manager/main/assets/image-20260405212341-177w6fr.png)
 
+## Key Capabilities & Shortcuts (v0.9.5+)
+
+- **In-Place Material Ingest (`Ctrl+Enter` / Ingest Icon)**: Slice highlighted text cleanly (with Markdown boundary snapping & IAL retention) or move an entire block directly into your active writing document. When no cursor anchor is active in the target editor, a landing position popover guides you to choose Document End, Active Section End, or Document Start.
+- **Heading Cascade Guard & Time-Capsule Undo**: Moving a heading with child blocks prompts a confirmation dialog (`Move heading and all child blocks` / `Extract title text only`). Every ingest shows a 10-second Undo snackbar with dirty-edit protection (`updated` timestamp check) and cross-notebook read-only/encryption barriers.
+- **Flexible Hosts & Settings**: Supports Right-Bottom Dock (`⌥⇧B`), Independent Backlink Tab (`⌥⇧T` / Top Bar button), Document Bottom Panel (with per-document title icon menu overrides), and Flashcard Bottom Panel. Toggle entry visibility, breadcrumb/target block cards, context budget presets (`Compact` / `Balanced` / `Expanded`), and list expansion depth in Plugin Settings.
+- More details: [Feature Overview](docs/features.md) · [Project Structure](docs/project-structure.md).
+
 ## Expectation: Returning Backlink Management to Its Original Intent
 
 The reason bidirectional linking notes are so attractive is that they promise an easier way to organize: I don't have to meticulously archive everything from the start. I can record first, connect first, let the content grow, and then slowly sort it out later.

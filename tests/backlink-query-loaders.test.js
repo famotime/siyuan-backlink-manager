@@ -390,3 +390,48 @@ test("getSiblingBlockGroupArray keeps list item neighbors in the actual parent l
   assert.equal(result[0].previousSiblingBlock.id, "item-nearby");
   assert.equal(result[0].nextSiblingBlock.id, "item-title");
 });
+
+test("getSiblingBlockGroupArray prefers batch getBlockKramdowns and falls back to getBlockKramdown for missing entries", async () => {
+  const singleCalls = [];
+  const batchCalls = [];
+
+  const result = await getSiblingBlockGroupArray(
+    {
+      backlinkBlocks: [
+        { id: "block-b", type: "p", parent_id: "item-b", parentBlockType: "i", parentListItemParentId: "list-root" },
+      ],
+    },
+    {
+      generateGetBacklinkSiblingBlockArraySql: () => "SIBLING_SQL",
+      generateGetListItemSubMarkdownArraySql: () => "SUB_SQL",
+      sql: async (query) => {
+        if (query === "SIBLING_SQL") {
+          return [
+            { id: "item-a", type: "i", parent_id: "list-root", sort: 10, path: "/a" },
+            { id: "item-b", type: "i", parent_id: "list-root", sort: 20, path: "/b" },
+          ];
+        }
+        return [
+          { parent_id: "item-a", subMarkdown: "A", subInAttrConcat: "", parentInAttrConcat: "" },
+          { parent_id: "item-b", subMarkdown: "B", subInAttrConcat: "", parentInAttrConcat: "" },
+        ];
+      },
+      getBlockKramdowns: async (ids) => {
+        batchCalls.push(ids);
+        return { "item-a": "* item-a batch" };
+      },
+      getBlockKramdown: async (id) => {
+        singleCalls.push(id);
+        return { id, kramdown: `* ${id} single` };
+      },
+      isArrayEmpty,
+      isStrNotBlank,
+    },
+  );
+
+  assert.equal(batchCalls.length, 1);
+  assert.deepEqual(batchCalls[0].sort(), ["item-a", "item-b"]);
+  assert.deepEqual(singleCalls, ["item-b"]);
+  assert.equal(result[0].previousSiblingBlock.renderMarkdown, "* item-a batch");
+  assert.equal(result[0].currentSiblingBlock.renderMarkdown, "* item-b single");
+});

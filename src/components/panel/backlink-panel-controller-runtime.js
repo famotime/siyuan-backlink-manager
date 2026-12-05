@@ -58,6 +58,7 @@ export function createEditorRegistry(state) {
   };
 }
 
+/** @param {any} [options] */
 export function createDocumentGroupRefreshTracker({
   state,
   refreshBacklinkDocumentGroupDataById,

@@ -15,6 +15,9 @@ export function queryDocumentRootIdByTabDataId(
   return titleElement?.getAttribute?.("data-node-id") || "";
 }
 
+/**
+ * @param {any} [options]
+ */
 export function resolveBacklinkPanelRefreshRootId({
   currentTab = null,
   fallbackRootId = "",

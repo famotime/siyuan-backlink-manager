@@ -30,10 +30,6 @@ export function registerUndoCacheInvalidator(invalidator: UndoCacheInvalidator |
     globalCacheInvalidator = invalidator;
 }
 
-export function getUndoCacheInvalidator(): UndoCacheInvalidator | null {
-    return globalCacheInvalidator;
-}
-
 export interface IngestUndoRecord {
     id: string;              // 事务唯一流水 ID
     type: "slice" | "move";  // 迁移模式

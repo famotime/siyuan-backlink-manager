@@ -72,11 +72,7 @@ export function generateGetBacklinkSiblingBlockArraySql(
     let parentBlockIds = Array.from(
         new Set(
             backlinkBlocks
-                .map(block =>
-                    block?.parentBlockType === 'i'
-                        ? block?.parentListItemParentId
-                        : block?.parent_id,
-                )
+                .map(block => block?.parent_id)
                 .filter(parentId => !isStrBlank(parentId)),
         ),
     );

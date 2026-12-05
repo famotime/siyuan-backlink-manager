@@ -15,12 +15,6 @@ export class CacheUtil {
     }
 
 
-    setByPrefix(prefix: string, suffix: string, value: any, ttl: number) {
-        let key = prefix + suffix;
-        this.set(key, value, ttl);
-    }
-
-
     /**
      * 获取缓存
      * @param key 缓存键
@@ -39,11 +33,12 @@ export class CacheUtil {
     }
 
     popByPrefix(prefix: string): any[] {
-        let result: any[] = [];
-        for (const [key, value] of this.cache.entries()) {
+        const result: any[] = [];
+        const now = Date.now();
+        for (const [key, cachedItem] of this.cache.entries()) {
             if (key.startsWith(prefix)) {
-                if (value.expiry > Date.now()) {
-                    result.push(value);
+                if (cachedItem.expiry > now) {
+                    result.push(cachedItem.value);
                 }
                 this.cache.delete(key);
             }

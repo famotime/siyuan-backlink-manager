@@ -206,10 +206,11 @@ export function buildBacklinkBreadcrumbItemsHtml(breadcrumbItems = []) {
         : "";
       const nodeIdAttr =
         item.clickable && item.id ? ` data-node-id="${escapeBreadcrumbHtml(item.id)}"` : "";
-      // 末级悬停展示完整路径，弥补折叠后中间层级的信息缺失
+      // 末级悬停使用思源 ariaLabel 机制展示完整路径，避免原生 title 双气泡冲突
       const ariaAttr =
-        isLast && fullPath ? ` aria-label="${fullPath}" title="${fullPath}"` : "";
-      return `<span class="protyle-breadcrumb__item backlink-breadcrumb__item${ellipsisClass}${clickableClass}${currentClass}"${nodeIdAttr}${ariaAttr}>${escapeBreadcrumbHtml(item.label)}</span>`;
+        isLast && fullPath ? ` data-tooltip-encoding="none" aria-label="${fullPath}"` : "";
+      const ariaClass = isLast && fullPath ? " ariaLabel" : "";
+      return `<span class="protyle-breadcrumb__item backlink-breadcrumb__item${ariaClass}${ellipsisClass}${clickableClass}${currentClass}"${nodeIdAttr}${ariaAttr}>${escapeBreadcrumbHtml(item.label)}</span>`;
     })
     .join("");
 }

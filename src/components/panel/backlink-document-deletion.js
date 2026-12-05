@@ -24,6 +24,9 @@ export function canDeleteDocument({ documentId = "", currentRootId = "" } = {}) 
   };
 }
 
+/**
+ * @param {any} [options]
+ */
 export function buildDeleteDocumentConfirmMessage({
   documentName = "",
   subFileCount = 0,
@@ -46,6 +49,9 @@ export function buildDeleteDocumentConfirmMessage({
   return template.replace("${x}", safeDocName);
 }
 
+/**
+ * @param {any} [options]
+ */
 export function performOptimisticDocumentRemoval({
   state,
   documentId,
@@ -117,6 +123,9 @@ export function performOptimisticDocumentRemoval({
   }
 }
 
+/**
+ * @param {any} [options]
+ */
 export async function requestDeleteSourceDocument({
   documentId = "",
   documentName = "",

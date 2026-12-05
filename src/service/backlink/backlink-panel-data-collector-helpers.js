@@ -71,26 +71,3 @@ export function appendMarkdownSegment(baseMarkdown = "", nextMarkdown = "") {
   }
   return `${baseMarkdown}\n\n${compactNextMarkdown}`;
 }
-
-export function prependMarkdownSegment(baseMarkdown = "", nextMarkdown = "") {
-  const compactNextMarkdown = String(nextMarkdown || "").trim();
-  if (!compactNextMarkdown) {
-    return baseMarkdown || "";
-  }
-  if (!baseMarkdown) {
-    return compactNextMarkdown;
-  }
-  return `${compactNextMarkdown}\n\n${baseMarkdown}`;
-}
-
-export function prependBlockId(blockIdArray = [], blockId = "") {
-  if (!blockId) {
-    return Array.isArray(blockIdArray) ? blockIdArray : [];
-  }
-
-  const nextBlockIdArray = Array.isArray(blockIdArray) ? [...blockIdArray] : [];
-  if (!nextBlockIdArray.includes(blockId)) {
-    nextBlockIdArray.unshift(blockId);
-  }
-  return nextBlockIdArray;
-}

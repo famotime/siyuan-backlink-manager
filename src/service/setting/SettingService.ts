@@ -5,6 +5,7 @@ import Instance from "@/utils/Instance";
 import { getCreateBlocksParentIdIdxSql } from "../backlink/backlink-sql";
 import { setReplacer } from "@/utils/json-util";
 import {
+    getBacklinkContextPresetDefaults,
     resolveSettingConfig,
     shouldPersistSettingConfig,
 } from "./setting-config-resolver.js";
@@ -71,6 +72,12 @@ export class SettingService {
         }
 
         this._settingConfig[key] = newValue;
+        if (key === "backlinkContextPreset") {
+            Object.assign(
+                this._settingConfig,
+                getBacklinkContextPresetDefaults(newValue),
+            );
+        }
         this.syncDebugFlag();
         let paramJson = JSON.stringify(this._settingConfig, setReplacer);
         let plugin = EnvConfig.ins.plugin;

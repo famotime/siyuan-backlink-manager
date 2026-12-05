@@ -9,6 +9,7 @@
     import BacklinkResultsPanel from "./backlink-results-panel.svelte";
     import BacklinkUndoSnackbar from "./backlink-undo-snackbar.svelte";
     import BacklinkCascadeConfirmDialog from "./backlink-cascade-confirm-dialog.svelte";
+    import BacklinkLandingPopover from "./backlink-landing-popover.svelte";
     import { timeCapsuleUndoManager } from "@/service/backlink/time-capsule-undo-manager";
     import { EnvConfig } from "@/config/EnvConfig";
     import { showMessage } from "siyuan";
@@ -49,6 +50,9 @@
     let cascadeHeadingTitle: string = "";
     let cascadeChildrenCount: number = 0;
     let cascadeDialogCallbacks: { onConfirmCascade?: () => void; onExtractTitleOnly?: () => void } = {};
+    let landingPopoverVisible: boolean = false;
+    let landingPopoverTargetTitle: string = "";
+    let landingPopoverResolver: ((position: "docEnd" | "docStart" | "activeSectionEnd" | null) => void) | null = null;
 
     // 响应式桥接说明：下方 state 对象的 setter 会被 Svelte 编译为 $$invalidate，
     // 但仅当对应变量被模板或响应式语句引用时才真正触发 UI 更新（如 rootId / queryParams）；
@@ -197,6 +201,17 @@
             };
             cascadeDialogVisible = true;
         },
+        onSelectLandingPosition(payload: { targetDocTitle?: string }) {
+            if (landingPopoverResolver) {
+                landingPopoverResolver(null);
+                landingPopoverResolver = null;
+            }
+            landingPopoverTargetTitle = payload?.targetDocTitle || "";
+            landingPopoverVisible = true;
+            return new Promise<"docEnd" | "docStart" | "activeSectionEnd" | null>((resolve) => {
+                landingPopoverResolver = resolve;
+            });
+        },
     };
 
     const controller = createBacklinkPanelController(state);
@@ -233,6 +248,10 @@
     });
 
     onDestroy(() => {
+        if (landingPopoverResolver) {
+            landingPopoverResolver(null);
+            landingPopoverResolver = null;
+        }
         unsubscribeSetting?.();
         controller.destroyEvent?.();
         controller.clearBacklinkProtyleList();
@@ -241,7 +260,7 @@
 
 <div class="backlink-panel__area" bind:this={backlinkPanelAreaElement}>
     {#if !rootId}
-        <p style="padding: 10px 20px;">没有获取到当前文档信息，请切换文档重试</p>
+        <p style="padding: 10px 20px;">{EnvConfig.ins.i18n?.noCurrentDocInfo || "没有获取到当前文档信息，请切换文档重试"}</p>
     {/if}
     {#if displayHintPanelBaseDataCacheUsage}
         <p style="padding: 10px 20px;">{EnvConfig.ins.i18n?.cacheUsedHint || "此次面板使用了缓存数据"}</p>
@@ -282,7 +301,7 @@
         } else if (res.isDirty) {
             showMessage(EnvConfig.ins.i18n?.undoIngestDirtyBlockedTip || "目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
         } else {
-            showMessage(res.errorMessage || "撤销失败");
+            showMessage(res.errorMessage || EnvConfig.ins.i18n?.undoFailedTip || "撤销失败");
         }
     }}
 />
@@ -296,5 +315,20 @@
     }}
     on:extractTitleOnly={() => {
         cascadeDialogCallbacks.onExtractTitleOnly?.();
+    }}
+/>
+
+<BacklinkLandingPopover
+    bind:visible={landingPopoverVisible}
+    targetDocTitle={landingPopoverTargetTitle}
+    on:select={(event) => {
+        const resolve = landingPopoverResolver;
+        landingPopoverResolver = null;
+        resolve?.(event.detail.position);
+    }}
+    on:cancel={() => {
+        const resolve = landingPopoverResolver;
+        landingPopoverResolver = null;
+        resolve?.(null);
     }}
 />

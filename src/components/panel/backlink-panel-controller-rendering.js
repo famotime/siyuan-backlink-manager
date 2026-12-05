@@ -1,3 +1,4 @@
+/** @param {any} [options] */
 export function createBacklinkPreviewRenderCoordinator({
   state,
   clearBacklinkProtyleList,

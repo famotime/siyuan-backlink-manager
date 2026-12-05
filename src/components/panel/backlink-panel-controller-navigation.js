@@ -7,11 +7,10 @@ import {
 import {
   getBacklinkSourceWindowByLevel,
   getBacklinkSourceWindowBodyRange,
-  getBacklinkSourceWindowIdentity,
-  getBacklinkSourceWindowOrderedVisibleBlockIds,
 } from "../../service/backlink/backlink-source-window.js";
 
 
+/** @param {any} [options] */
 export function createBacklinkPanelNavigationActions({
   state,
   getCyclicBacklinkIndex,
@@ -25,13 +24,8 @@ export function createBacklinkPanelNavigationActions({
   jumpToBreadcrumbBlockInPreview,
   getBacklinkSourceWindowByLevel: getBacklinkSourceWindowByLevelDep =
     getBacklinkSourceWindowByLevel,
-  getBacklinkSourceWindowOrderedVisibleBlockIds:
-    getBacklinkSourceWindowOrderedVisibleBlockIdsDep =
-      getBacklinkSourceWindowOrderedVisibleBlockIds,
   getBacklinkSourceWindowBodyRange: getBacklinkSourceWindowBodyRangeDep =
     getBacklinkSourceWindowBodyRange,
-  getBacklinkSourceWindowIdentity: getBacklinkSourceWindowIdentityDep =
-    getBacklinkSourceWindowIdentity,
 } = {}) {
   function canNavigateBreadcrumbBlockAtLevel(
     activeBacklink,

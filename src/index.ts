@@ -112,6 +112,7 @@ export default class PluginSample extends Plugin {
             this.selectionChangeHandler = null;
         }
         DocumentService.ins.destroy();
+        TopBarService.ins.destroy();
         TabService.ins.destroy();
         CacheManager.ins.clearPendingInvalidations();
         clearLastActiveCursor();

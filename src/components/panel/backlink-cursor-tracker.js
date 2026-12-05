@@ -32,11 +32,6 @@ export function clearLastActiveCardCursor() {
 }
 
 /**
- * 分屏/工作区弱引用映射表
- */
-const protyleSessionMap = new WeakMap();
-
-/**
  * 校验元素是否属于主编辑区 Protyle（严格排除反链面板内部与原生反链 Dock）
  * @param {Element|null} element
  * @returns {boolean}
@@ -95,16 +90,6 @@ export function trackSelectionToActiveCursor(windowRef = globalThis.window) {
                 isCollapsed: Boolean(selection.isCollapsed),
             });
         }
-    }
-}
-
-/**
- * 防止 mousedown 导致当前焦点/光标丢失
- * @param {Event} event 鼠标事件
- */
-export function preventBlurOnMouseDown(event) {
-    if (event && typeof event.preventDefault === "function") {
-        event.preventDefault();
     }
 }
 
@@ -328,29 +313,6 @@ export function getLastActiveCursor() {
  */
 export function clearLastActiveCursor() {
     lastActiveProtyleCursor = null;
-}
-
-/**
- * 绑定宿主/分屏弱引用
- * @param {object} key 宿主上下文对象（如组件实例）
- * @param {any} protyle Protyle 实例或会话引用
- */
-export function bindProtyleSession(key, protyle) {
-    if (key && typeof key === "object" && protyle) {
-        protyleSessionMap.set(key, protyle);
-    }
-}
-
-/**
- * 获取绑定的分屏弱引用
- * @param {object} key 宿主上下文对象
- * @returns {any}
- */
-export function getBoundProtyleSession(key) {
-    if (key && typeof key === "object") {
-        return protyleSessionMap.get(key) || null;
-    }
-    return null;
 }
 
 /**

@@ -19,10 +19,10 @@ import {
   highlightElementTextByCss,
   syHasChildListNode,
 } from "@/utils/html-util";
-import { isStrBlank, splitKeywordStringToArray } from "@/utils/string-util";
+import { splitKeywordStringToArray } from "@/utils/string-util";
 import { createGenerationToken } from "@/utils/async-generation";
 import { delayedTwiceRefresh } from "@/utils/timing-util";
-import { getBatchBlockIdIndex, getBlockIsFolded, getDocInfo, removeDocByID } from "@/utils/api";
+import { getBlockIsFolded, getDocInfo, removeDocByID } from "@/utils/api";
 import { getOpenTabActionByZoomIn } from "@/utils/siyuan-util";
 import { Constants, openMobileFileById, openTab, Protyle, Menu, confirm, showMessage } from "siyuan";
 import {
@@ -248,6 +248,9 @@ export function createBacklinkPanelController(state) {
           state.onShowCascadeDialog(dialogPayload);
         }
       },
+      onSelectLandingPosition: state.onSelectLandingPosition
+        ? (payload) => state.onSelectLandingPosition(payload)
+        : null,
     });
   }
 
@@ -271,14 +274,15 @@ export function createBacklinkPanelController(state) {
           },
         });
         menu.addSeparator();
-        menu.addItem({
+        // siyuan.d.ts 中将 warning 误声明为 waring，但内核 app/src/menus/Menu.ts 实际读取 warning
+        menu.addItem(/** @type {any} */ ({
           icon: "iconBlTrash",
           label: i18n?.menuDeleteDoc || "删除文档",
           warning: true,
           click: () => {
             handleDeleteDocument({ documentId }, target);
           },
-        });
+        }));
         menu.open({
           x: event.clientX,
           y: event.clientY,
@@ -442,6 +446,7 @@ export function createBacklinkPanelController(state) {
       return buildBacklinkContextControlState({
         contextVisibilityLevel: renderState.contextVisibilityLevel,
         activeBacklink: documentGroup?.activeBacklink || null,
+        i18n: EnvConfig.ins.i18n,
       });
     },
     syncBacklinkDocumentProtyleState,
@@ -725,9 +730,14 @@ export function createBacklinkPanelController(state) {
         action: params.actions,
       },
     }, openTarget);
-    openTab(tabOptions);
+    openTab(/** @type {any} */ (tabOptions));
   }
 
+  /**
+   * @param {string} rootId
+   * @param {string} blockId
+   * @param {any} [options]
+   */
   async function openBlockTab(rootId, blockId, options = {}) {
     const isDocument = options.isDocument || !blockId || blockId === rootId;
     const openArea = options.openArea || "focus";
@@ -754,7 +764,7 @@ export function createBacklinkPanelController(state) {
       : getOpenTabActionByZoomIn(zoomIn);
 
     if (EnvConfig.ins.isMobile) {
-      openMobileFileById(EnvConfig.ins.app, blockId, actions);
+      openMobileFileById(EnvConfig.ins.app, blockId, /** @type {any} */ (actions));
       return;
     }
 
@@ -767,8 +777,8 @@ export function createBacklinkPanelController(state) {
     });
   }
 
-  async function loadBacklinkPanelBaseData() {
-    return panelInitCoordinator.loadBacklinkPanelBaseData();
+  async function loadBacklinkPanelBaseData(generation = null) {
+    return panelInitCoordinator.loadBacklinkPanelBaseData(generation);
   }
 
   async function initBaseData() {

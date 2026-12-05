@@ -1,3 +1,4 @@
+/** @param {any} [options] */
 export function createBacklinkPanelRenderBindings({
   state,
   i18n = {},
@@ -53,6 +54,12 @@ export function createBacklinkPanelRenderBindings({
   onIngestMaterial = null,
   showReferencedTargetBlock = () => false,
 } = {}) {
+  /**
+   * @param {any} documentGroup
+   * @param {any} documentLiElement
+   * @param {any} editorElement
+   * @param {any} [options]
+   */
   function renderBacklinkDocumentGroup(
     documentGroup,
     documentLiElement,

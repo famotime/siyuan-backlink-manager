@@ -133,8 +133,9 @@
                 <button
                     type="button"
                     class="block__icon b3-tooltips b3-tooltips__sw"
-                    aria-label={isAllExpanded ? (EnvConfig.ins.i18n.collapseAllDocs || "折叠所有文档") : (EnvConfig.ins.i18n.expandAllDocs || "展开所有文档")}
-                    title={isAllExpanded ? (EnvConfig.ins.i18n.rightClickCollapseListItems || "右键：折叠列表项节点") : (EnvConfig.ins.i18n.rightClickExpandListItems || "右键：展开列表项节点")}
+                    aria-label={isAllExpanded
+                        ? `${EnvConfig.ins.i18n.collapseAllDocs || "折叠所有文档"}（${EnvConfig.ins.i18n.rightClickCollapseListItems || "右键：折叠列表项节点"}）`
+                        : `${EnvConfig.ins.i18n.expandAllDocs || "展开所有文档"}（${EnvConfig.ins.i18n.rightClickExpandListItems || "右键：展开列表项节点"}）`}
                     on:click={toggleAllBacklinkDocuments}
                     on:contextmenu={handleToggleContextMenu}
                     on:keydown={handleKeyDownDefault}

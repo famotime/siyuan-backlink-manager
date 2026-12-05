@@ -8,7 +8,7 @@ import {
   matchesBacklinkKeywords,
   resolveBacklinkBlockNodeByContainer,
 } from "./backlink-render-data-dom.js";
-import { getBacklinkContextSourceRule } from "./backlink-context-rules.js";
+import { getBacklinkContextSourceLabel } from "./backlink-context-rules.js";
 import { sanitizeBacklinkContent } from "./backlink-content-sanitize.js";
 import { getBacklinkSourceWindowByLevel } from "./backlink-source-window.js";
 
@@ -30,12 +30,14 @@ export function buildLegacyBacklinkSearchText({
   ].join("");
 }
 
+/** @param {any} [options] */
 export function buildBacklinkVisibleSourceSummary({
   contextVisibilityLevel = "core",
   contextBundle = null,
+  i18n = {},
 } = {}) {
   if (contextVisibilityLevel === "full") {
-    return "已进入全文模式";
+    return i18n?.contextModeFullHint || "已进入全文模式";
   }
 
   const visibleFragments = getBacklinkContextExplanationFragments(contextBundle);
@@ -50,22 +52,29 @@ export function buildBacklinkVisibleSourceSummary({
       continue;
     }
     seenSourceTypes.add(fragment.sourceType);
-    levelLabels.push(getBacklinkContextSourceRule(fragment.sourceType).label);
+    levelLabels.push(getBacklinkContextSourceLabel(fragment.sourceType, i18n));
   }
 
   if (levelLabels.length <= 0) {
     return "";
   }
+  const joiner = i18n?.contextSourceSummaryJoiner || "、";
   if (levelLabels.length <= 3) {
-    return `已显示：${levelLabels.join("、")}`;
+    return `${i18n?.contextSourceSummaryPrefix || "已显示："}${levelLabels.join(joiner)}`;
   }
-  return `已显示：${levelLabels.slice(0, 2).join("、")}等${levelLabels.length}类上下文`;
+  const overflowTemplate =
+    i18n?.contextSourceSummaryOverflow || "已显示：${x}等${y}类上下文";
+  return overflowTemplate
+    .replace("${x}", levelLabels.slice(0, 2).join(joiner))
+    .replace("${y}", String(levelLabels.length));
 }
 
+/** @param {any} [options] */
 export function buildBacklinkContextBudgetHint({
   contextVisibilityLevel = "core",
   contextBundle = null,
   activeBacklink = null,
+  i18n = {},
 } = {}) {
   if (contextVisibilityLevel === "full") {
     return "";
@@ -75,7 +84,10 @@ export function buildBacklinkContextBudgetHint({
     getBacklinkSourceWindowByLevel(activeBacklink, contextVisibilityLevel),
   );
   if (activeBacklink?.backlinkBlock?.id && !hasSourceWindow) {
-    return "原文上下文不可用，当前显示为降级结果";
+    return (
+      i18n?.contextUnavailableFallbackHint ||
+      "原文上下文不可用，当前显示为降级结果"
+    );
   }
 
   const budgetSummary = contextBundle?.budgetSummary;
@@ -83,7 +95,10 @@ export function buildBacklinkContextBudgetHint({
     return "";
   }
 
-  return "部分上下文已裁剪，继续展开查看更多";
+  return (
+    i18n?.contextBudgetTruncatedHint ||
+    "部分上下文已裁剪，继续展开查看更多"
+  );
 }
 
 export function getBacklinkBlockId(dom, deps) {

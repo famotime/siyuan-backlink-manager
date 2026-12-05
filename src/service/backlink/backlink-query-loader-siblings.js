@@ -33,6 +33,7 @@ async function enrichSiblingListItemBlocks(siblingBlockArray = [], deps) {
   const {
     generateGetListItemSubMarkdownArraySql,
     getBlockKramdown,
+    getBlockKramdowns,
     sql,
     isStrNotBlank,
   } = deps;
@@ -80,7 +81,9 @@ async function enrichSiblingListItemBlocks(siblingBlockArray = [], deps) {
     siblingBlock.subInAttrConcat = subInAttrMap.get(siblingBlock.id);
   }
 
-  if (typeof getBlockKramdown !== "function") {
+  const hasBatchKramdown = typeof getBlockKramdowns === "function";
+  const hasSingleKramdown = typeof getBlockKramdown === "function";
+  if (!hasBatchKramdown && !hasSingleKramdown) {
     return;
   }
 
@@ -89,22 +92,51 @@ async function enrichSiblingListItemBlocks(siblingBlockArray = [], deps) {
       .filter((item) => item?.id)
       .map((item) => [item.id, item]),
   );
-  await mapWithConcurrency(
-    Array.from(listItemIdSet),
-    10,
-    async (listItemId) => {
-      const result = await getBlockKramdown(listItemId);
-      const renderMarkdown = result?.kramdown || "";
-      if (!renderMarkdown) {
-        return;
-      }
+  const allListItemIds = Array.from(listItemIdSet);
+  const unresolvedIds = [];
 
-      const siblingBlock = siblingBlockById.get(listItemId);
-      if (siblingBlock) {
-        siblingBlock.renderMarkdown = renderMarkdown;
+  if (hasBatchKramdown) {
+    let kramdownMap = null;
+    try {
+      kramdownMap = await getBlockKramdowns(allListItemIds);
+    } catch {
+      kramdownMap = null;
+    }
+    if (kramdownMap && typeof kramdownMap === "object") {
+      for (const listItemId of allListItemIds) {
+        const renderMarkdown = kramdownMap[listItemId] || "";
+        const siblingBlock = siblingBlockById.get(listItemId);
+        if (renderMarkdown && siblingBlock) {
+          siblingBlock.renderMarkdown = renderMarkdown;
+        } else if (!renderMarkdown) {
+          unresolvedIds.push(listItemId);
+        }
       }
-    },
-  );
+    } else {
+      unresolvedIds.push(...allListItemIds);
+    }
+  } else {
+    unresolvedIds.push(...allListItemIds);
+  }
+
+  if (hasSingleKramdown && unresolvedIds.length > 0) {
+    await mapWithConcurrency(
+      unresolvedIds,
+      10,
+      async (listItemId) => {
+        const result = await getBlockKramdown(listItemId);
+        const renderMarkdown = result?.kramdown || "";
+        if (!renderMarkdown) {
+          return;
+        }
+
+        const siblingBlock = siblingBlockById.get(listItemId);
+        if (siblingBlock) {
+          siblingBlock.renderMarkdown = renderMarkdown;
+        }
+      },
+    );
+  }
 }
 
 function hasCompleteSiblingOrder(siblingList = [], orderMap = null) {
@@ -124,6 +156,7 @@ export async function getSiblingBlockGroupArray(queryParams, deps) {
     generateGetBacklinkSiblingBlockArraySql,
     generateGetListItemSubMarkdownArraySql,
     getBlockKramdown,
+    getBlockKramdowns,
     getChildBlocks,
     docOrdersByRootId = null,
     docOrdersPromise = null,
@@ -145,6 +178,7 @@ export async function getSiblingBlockGroupArray(queryParams, deps) {
   await enrichSiblingListItemBlocks(siblingBlockArray, {
     generateGetListItemSubMarkdownArraySql,
     getBlockKramdown,
+    getBlockKramdowns,
     sql,
     isStrNotBlank,
   });

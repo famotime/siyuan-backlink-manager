@@ -5,7 +5,6 @@ import { openTab } from "siyuan";
 import { CUSTOM_ICON_MAP } from "@/models/icon-constant";
 import { isStrBlank } from "@/utils/string-util";
 import { clearProtyleGutters, getActiveTab } from "@/utils/html-util";
-import { CacheManager } from "@/config/CacheManager";
 import { logWarn } from "@/utils/logger";
 import {
     attachBacklinkPanelScrollCleanup,
@@ -30,22 +29,12 @@ export class TabService {
     public init() {
         EnvConfig.ins.plugin.addCommand({
             langKey: "showDocumentBacklinkPanelTab",
-            langText: "显示当前文档反链管家页签",
+            langText: EnvConfig.ins.i18n?.showBacklinkTabCommand || "显示当前文档反链管家页签",
             hotkey: "⌥⇧T",
             editorCallback: () => {
                 TabService.ins.openBacklinkTabForActiveDocument();
             },
         });
-
-
-
-        // 用来修复反链管家新窗口打开时，没有初始化该页签ID，导致显示空白的问题 https://github.com/Misuzu2027/siyuan-backlink-manager/issues/23
-        // 初始化时查看有没有销毁的ID，有的话初始化tab。
-        // let destoryDocIdArray = CacheManager.ins.getAndRemoveBacklinkDestroyTabDocIdArray();
-        // for (const docId of destoryDocIdArray) {
-        //     this.pluginAddTab(docId, null);
-        // }
-
     }    /**
      * 读取当前活动文档页签的标题与文档 ID 并打开对应反链页签；
      * 顶栏图标（TopBarService）与编辑器命令共用此入口。
@@ -125,8 +114,6 @@ export class TabService {
         let tabId = BACKLINK_TAB_PREFIX + docId;
 
         this.pluginAddTab(docId, focusBlockId);
-
-        CacheManager.ins.addBacklinkDestroyTabDocId(docId);
 
         openTab({
             app: EnvConfig.ins.app,

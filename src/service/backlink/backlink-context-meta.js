@@ -1,4 +1,7 @@
-import { getBacklinkContextSourceRule } from "./backlink-context-rules.js";
+import {
+  getBacklinkContextSourceLabel,
+  getBacklinkContextSourceRule,
+} from "./backlink-context-rules.js";
 
 function buildMetaInfoFieldSearchText(text = "", deps = {}) {
   return (deps.removeMarkdownRefBlockStyle
@@ -128,25 +131,29 @@ export function createBacklinkContextMetaInfo(backlinkBlockNode, deps) {
 }
 
 export function getBacklinkContextMatchMeta(bundle = null, deps = {}) {
-  const getSourceRule =
-    typeof deps.getBacklinkContextSourceRule === "function"
-      ? deps.getBacklinkContextSourceRule
-      : getBacklinkContextSourceRule;
+  const i18n = deps.i18n || {};
+  const hasCustomRuleGetter = typeof deps.getBacklinkContextSourceRule === "function";
+  const getSourceRule = hasCustomRuleGetter
+    ? deps.getBacklinkContextSourceRule
+    : getBacklinkContextSourceRule;
   const primaryMatchSourceType = bundle?.primaryMatchSourceType || "";
   const headingPathText = bundle?.metaInfo?.headingPath?.text || "";
   const listPathText = bundle?.metaInfo?.listPath?.text || "";
   const locationSegments = [];
   if (headingPathText) {
-    locationSegments.push(`标题：${headingPathText}`);
+    locationSegments.push(`${i18n?.contextMetaHeadingPrefix || "标题："}${headingPathText}`);
   }
   if (listPathText) {
-    locationSegments.push(`列表：${listPathText}`);
+    locationSegments.push(`${i18n?.contextMetaListPrefix || "列表："}${listPathText}`);
   }
+  const matchSourceLabel = primaryMatchSourceType
+    ? (hasCustomRuleGetter
+        ? getSourceRule(primaryMatchSourceType).label
+        : getBacklinkContextSourceLabel(primaryMatchSourceType, i18n))
+    : "";
   return {
     primaryMatchSourceType,
-    matchSourceLabel: primaryMatchSourceType
-      ? getSourceRule(primaryMatchSourceType).label
-      : "",
+    matchSourceLabel,
     matchSummaryText: bundle?.matchSummaryList?.[0] || "",
     headingPathText,
     listPathText,

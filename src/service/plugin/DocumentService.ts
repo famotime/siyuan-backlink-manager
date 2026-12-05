@@ -24,6 +24,9 @@ import { createDocumentTitleIconMenuHandlers } from "./document-title-icon-menus
 let backlinkPanelPageSvelteMap: Map<string, BacklinkFilterPanelPageSvelte> = new Map();
 let backlinkPanelScrollCleanupMap: Map<string, () => void> = new Map();
 let documentProtyleElementMap: Map<string, HTMLElement> = new Map();
+let paddingObserverCleanupMap: Map<string, () => void> = new Map();
+let unsubscribePaddingSetting: (() => void) | null = null;
+let isSyncingPadding = false;
 
 // 底部面板刷新队列：switch-protyle 与 loaded-protyle-static 会对同一文档接连触发两次，
 // 按宿主元素串行化，避免两次并发判定交错走 mount 造成双面板/孤儿面板
@@ -73,7 +76,12 @@ export class DocumentService {
         EnvConfig.ins.plugin.eventBus.on("destroy-protyle", destroyProtyleHandler);
         EnvConfig.ins.plugin.eventBus.on("click-editortitleicon", clickEditorTitleIconHandler);
 
-        intervalSetNodePaddingBottom();
+        unsubscribePaddingSetting?.();
+        unsubscribePaddingSetting = SettingService.ins.addListener((_config, key) => {
+            if (!key || key === "documentBottomBacklinkPaddingWidth") {
+                syncAllDocumentBottomPadding();
+            }
+        });
     }
 
     private detachEventListeners() {
@@ -100,8 +108,9 @@ export class DocumentService {
 
     public destroy() {
         this.detachEventListeners();
+        unsubscribePaddingSetting?.();
+        unsubscribePaddingSetting = null;
         destroyAllPanel();
-        destroyIntervalSetNodePaddingBottom();
     }
 }
 
@@ -276,10 +285,14 @@ function createDocumentBottomBacklinkHost(documentContentElement: HTMLElement, r
 
     backlinkPanelPageSvelteMap.set(panelId, pageSvelte);
     backlinkPanelScrollCleanupMap.set(panelId, detachScrollCleanup);
-    // protyle 元素在挂载时序内可能尚未渲染（querySelector 返回 null），此时不入表，
-    // 由轮询循环的空防护保证后续不会对其做样式同步
     if (protyleWysiwygElement) {
-        documentProtyleElementMap.set(panelId, protyleWysiwygElement as HTMLElement);
+        const protyleEl = protyleWysiwygElement as HTMLElement;
+        documentProtyleElementMap.set(panelId, protyleEl);
+        observeDocumentProtylePadding(panelId, protyleEl);
+        syncDocumentBottomPadding(panelId, protyleEl);
+        if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(() => syncDocumentBottomPadding(panelId, protyleEl));
+        }
     }
     // handleProtyleHeightChange(protyleElement)
 }
@@ -295,6 +308,10 @@ function destroyPanel(documentContentElement: HTMLElement) {
     }
     let panelId = backlinkPanelBottomElement.getAttribute("misuzu-backlink-panel-id");
     documentProtyleElementMap.delete(panelId);
+    if (panelId) {
+        paddingObserverCleanupMap.get(panelId)?.();
+        paddingObserverCleanupMap.delete(panelId);
+    }
     let pageSvelte = panelId ? backlinkPanelPageSvelteMap.get(panelId) : undefined;
     let detachScrollCleanup = panelId ? backlinkPanelScrollCleanupMap.get(panelId) : undefined;
     if (panelId) {
@@ -330,49 +347,80 @@ function destroyAllPanel() {
             detachScrollCleanup,
         });
     }
+    for (const cleanup of paddingObserverCleanupMap.values()) {
+        cleanup();
+    }
+    paddingObserverCleanupMap.clear();
     backlinkPanelPageSvelteMap.clear();
     backlinkPanelScrollCleanupMap.clear();
     documentProtyleElementMap.clear();
 }
 
-let intervalId;
-function intervalSetNodePaddingBottom() {
-    destroyIntervalSetNodePaddingBottom();
-    // 以 50ms 轮询同步文档底部面板的 padding：思源编辑器的布局尺寸变化没有可靠的
-    // 回调入口（ResizeObserver 对编辑器内部结构改动仍需实机验证），当前轮询开销可控
-    intervalId = setInterval(() => {
-        if (documentProtyleElementMap.size <= 0) {
-            return;
+function syncDocumentBottomPadding(panelId: string, protyleElement: HTMLElement) {
+    if (isSyncingPadding) {
+        return;
+    }
+    if (!protyleElement?.style || !protyleElement.isConnected) {
+        documentProtyleElementMap.delete(panelId);
+        paddingObserverCleanupMap.get(panelId)?.();
+        paddingObserverCleanupMap.delete(panelId);
+        return;
+    }
+    const paddingWidthSize = SettingService.ins.SettingConfig.documentBottomBacklinkPaddingWidth;
+    const paddingBottomSize = "48px";
+    isSyncingPadding = true;
+    try {
+        if (parseFloat(protyleElement.style.paddingBottom) > 88 && protyleElement.style.paddingBottom !== paddingBottomSize) {
+            protyleElement.style.paddingBottom = paddingBottomSize;
         }
-        let paddingWidthSize = SettingService.ins.SettingConfig.documentBottomBacklinkPaddingWidth;
-
-        let paddingBottomSize = "48px";
-        for (const [key, protyleElement] of Array.from(documentProtyleElementMap.entries())) {
-            // 挂载时序内元素已游离时立即从 Map 剔除，避免泄漏与 50ms 定时器永久空转
-            if (!protyleElement?.style || !protyleElement.isConnected) {
-                documentProtyleElementMap.delete(key);
-                continue;
-            }
-            if (parseFloat(protyleElement.style.paddingBottom) > 88 && protyleElement.style.paddingBottom !== paddingBottomSize) {
-                protyleElement.style.paddingBottom = paddingBottomSize;
-            }
-            let panelElement = protyleElement.parentElement?.querySelector(".backlink-panel-document-bottom__area") as HTMLElement;
-            if (panelElement && protyleElement.style.paddingLeft != panelElement.style.paddingLeft) {
-                let paddingWidthPx = paddingWidthSize + "px";
-                if (paddingWidthSize == undefined || paddingWidthSize == null) {
-                    paddingWidthPx = protyleElement.style.paddingLeft;
-                }
+        const panelElement = protyleElement.parentElement?.querySelector(".backlink-panel-document-bottom__area") as HTMLElement;
+        if (panelElement) {
+            const paddingWidthPx =
+                paddingWidthSize == undefined || paddingWidthSize == null
+                    ? protyleElement.style.paddingLeft
+                    : `${paddingWidthSize}px`;
+            if (panelElement.style.paddingLeft !== paddingWidthPx) {
                 panelElement.style.paddingLeft = paddingWidthPx;
+            }
+            if (panelElement.style.paddingRight !== paddingWidthPx) {
                 panelElement.style.paddingRight = paddingWidthPx;
             }
         }
-    }, 50);
+    } finally {
+        isSyncingPadding = false;
+    }
 }
 
-
-function destroyIntervalSetNodePaddingBottom() {
-    if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
+function syncAllDocumentBottomPadding() {
+    for (const [panelId, protyleElement] of Array.from(documentProtyleElementMap.entries())) {
+        syncDocumentBottomPadding(panelId, protyleElement);
     }
+}
+
+function observeDocumentProtylePadding(panelId: string, protyleElement: HTMLElement) {
+    paddingObserverCleanupMap.get(panelId)?.();
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => {
+            syncDocumentBottomPadding(panelId, protyleElement);
+        });
+        resizeObserver.observe(protyleElement);
+    }
+
+    let mutationObserver: MutationObserver | null = null;
+    if (typeof MutationObserver !== "undefined") {
+        mutationObserver = new MutationObserver(() => {
+            syncDocumentBottomPadding(panelId, protyleElement);
+        });
+        mutationObserver.observe(protyleElement, {
+            attributes: true,
+            attributeFilter: ["style"],
+        });
+    }
+
+    paddingObserverCleanupMap.set(panelId, () => {
+        resizeObserver?.disconnect();
+        mutationObserver?.disconnect();
+    });
 }

@@ -11,8 +11,12 @@
         i18n.cascadeWarningDesc ||
         "目标标题「${x}」下辖包含 ${y} 个子块"
     )
-        .replace("${x}", headingTitle || "未命名标题")
+        .replace("${x}", headingTitle || i18n.untitledHeading || "未命名标题")
         .replace("${y}", String(childrenCount));
+    $: warningSubDescText = (
+        i18n.cascadeWarningSubDesc ||
+        "整块物理搬移将连同这 ${x} 个子块整体迁移至当前正文，全库反链与引用关系将由思源内核自动重定向。"
+    ).replace("${x}", String(childrenCount));
 
     const dispatch = createEventDispatcher<{
         confirmCascade: void;
@@ -61,14 +65,14 @@
                     {warningDescText}
                 </p>
                 <p class="cascade-warning-sub">
-                    整块物理搬移将连同这 {childrenCount} 个子块整体迁移至当前正文，全库反链与引用关系将由思源内核自动重定向。
+                    {warningSubDescText}
                 </p>
             </div>
             <div class="b3-dialog__action">
                 <button class="b3-button b3-button--cancel" on:click={handleCancel}>
-                    取消 (Esc)
+                    {i18n.cancelAction || "取消"} (Esc)
                 </button>
-                <button class="b3-button b3-button--text" on:click={handleExtractTitleOnly} title={i18n.extractTitleOnly || "仅抽取标题文字"}>
+                <button class="b3-button b3-button--text" on:click={handleExtractTitleOnly}>
                     {i18n.extractTitleOnly || "仅抽取标题文字"}
                 </button>
                 <button class="b3-button b3-button--warning" on:click={handleConfirm}>

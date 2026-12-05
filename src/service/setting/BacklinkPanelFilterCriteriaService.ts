@@ -44,9 +44,10 @@ export class BacklinkFilterPanelAttributeService {
             if (!documentPanelCriteria) {
                 queryParams = defaultQueryParams;
                 documentPanelCriteria = new BacklinkPanelFilterCriteria();
+                queryParams.includeDocumentIds = new Set<string>();
+                queryParams.excludeDocumentIds = new Set<string>();
             }
-            queryParams.includeDocumentIds = new Set<string>();
-            queryParams.excludeDocumentIds = new Set<string>();
+            documentPanelCriteria.queryParams = queryParams;
             CacheManager.ins.setBacklinkFilterPanelLastCriteria(rootId, documentPanelCriteria);
         }
 
@@ -90,7 +91,7 @@ export class BacklinkFilterPanelAttributeService {
 
         let attrs: Record<string, string> = {};
         attrs[BACKLINK_FILTER_PANEL_LAST_CRITERIA_ATTRIBUTE_KEY] = JSON.stringify(criteriaToPersist);
-        setBlockAttrs(rootId, attrs);
+        await setBlockAttrs(rootId, attrs);
     }
 
     public async updateDocumentBottomShowPanel(rootId: string, value: number) {
@@ -100,7 +101,7 @@ export class BacklinkFilterPanelAttributeService {
         let valueStr = value ? String(value) : "";
         let attrs: Record<string, string> = {};
         attrs[DOCUMENT_BOTTOM_SHOW_BACKLINK_FILTER_PANEL_ATTRIBUTE_KEY] = valueStr;
-        setBlockAttrs(rootId, attrs);
+        await setBlockAttrs(rootId, attrs);
     }
 
     getDefaultQueryParams(): IPanelRenderFilterQueryParams {

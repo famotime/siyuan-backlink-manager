@@ -25,10 +25,10 @@ export function createBacklinkPanelDataCoordinator({
         // 过期流程：新初始化已启动，放弃写入陈旧渲染数据并跳过预览重建
         return;
       }
-      state.backlinkFilterPanelRenderData = nextRenderData;
-      if (!state.backlinkFilterPanelRenderData || state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
+      if (!nextRenderData || nextRenderData.rootId !== state.rootId) {
         return;
       }
+      state.backlinkFilterPanelRenderData = nextRenderData;
 
       refreshBacklinkPreview();
       onRenderDataUpdated();

@@ -5,10 +5,8 @@
     import SettingSwitch from "./inputs/setting-switch.svelte";
     import SettingSelect from "./inputs/setting-select.svelte";
     import SettingInput from "./inputs/setting-input.svelte";
-    import { SettingService } from "@/service/setting/SettingService";
 
     let tabArray: TabProperty[] = getSettingTabArray();
-    SettingService.ins.init();
 </script>
 
 <div

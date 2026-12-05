@@ -54,16 +54,6 @@ export function longestCommonSubstring(s1: string, s2: string): string {
     return s1.substring(endIndex - maxLength, endIndex);
 }
 
-
-export function countOccurrences(str: string, subStr: string): number {
-    // 创建一个正则表达式，全局搜索指定的子字符串
-    const regex = new RegExp(subStr, 'g');
-    // 使用 match 方法匹配所有出现的子字符串，返回匹配结果数组
-    const matches = str.match(regex);
-    // 返回匹配的次数，如果没有匹配到则返回 0
-    return matches ? matches.length : 0;
-}
-
 /**
  * 判定字符串是否有效
  * @param s 需要检查的字符串（或其他类型的内容）

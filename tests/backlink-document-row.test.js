@@ -691,3 +691,13 @@ test("updateBacklinkDocumentLiNavigation removes tooltip attributes when documen
   assert.equal(textElement.attrs["data-tooltip-encoding"], undefined);
   assert.equal(textElement.classList.contains("ariaLabel"), false);
 });
+
+test("buildBacklinkDocumentListItemHtml escapes HTML characters in documentName text", () => {
+  const html = buildBacklinkDocumentListItemHtml({
+    documentName: 'Doc <script> & "Name"',
+    progressText: "1/1",
+  });
+
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /Doc &lt;script&gt; &amp; &quot;Name&quot;/);
+});

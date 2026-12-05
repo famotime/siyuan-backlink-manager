@@ -1,11 +1,19 @@
 <script lang="ts" setup>
+    import { onDestroy } from "svelte";
     import { ItemProperty } from "@/models/setting-model";
     import { SettingService } from "@/service/setting/SettingService";
 
     export let itemProperty: ItemProperty;
     let inputValue = SettingService.ins.SettingConfig[itemProperty.key];
 
-    let changeTimeoutId: NodeJS.Timeout;
+    let changeTimeoutId: NodeJS.Timeout | null = null;
+
+    onDestroy(() => {
+        if (changeTimeoutId) {
+            clearTimeout(changeTimeoutId);
+            changeTimeoutId = null;
+        }
+    });
 
     function inputChange() {
         // 清除之前的定时器

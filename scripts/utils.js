@@ -30,9 +30,10 @@ export async function myfetch(url, options) {
                 data += chunk;
             });
             res.on('end', () => {
+                const status = res.statusCode ?? 0;
                 resolve({
-                    ok: true,
-                    status: res.statusCode,
+                    ok: status >= 200 && status < 300,
+                    status,
                     json: () => JSON.parse(data)
                 });
             });
@@ -138,7 +139,7 @@ export function getThisPluginName() {
 
 export function copyDirectory(srcDir, dstDir) {
     if (!fs.existsSync(dstDir)) {
-        fs.mkdirSync(dstDir);
+        fs.mkdirSync(dstDir, { recursive: true });
         log(`Created directory ${dstDir}`);
     }
 

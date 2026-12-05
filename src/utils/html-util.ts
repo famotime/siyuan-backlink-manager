@@ -12,7 +12,7 @@ export async function highlightElementTextByCss(
     }
     // If the CSS Custom Highlight API is not supported,
     // display a message and bail-out.
-    if (!CSS.highlights) {
+    if (typeof CSS === "undefined" || !CSS.highlights) {
         logInfo("CSS Custom Highlight API not supported.");
         return;
     }
@@ -38,9 +38,9 @@ export async function highlightElementTextByCss(
     // Iterate over all text nodes and find matches.
     allTextNodes
         .map((el: Node) => {
-            return { el, text: el.textContent.toLowerCase() };
+            return { el, text: (el.textContent || "").toLowerCase() };
         })
-        .map(({ el, text }) => {
+        .forEach(({ el, text }) => {
             const indices: { index: number; length: number }[] = [];
             for (const queryStr of keywordArray) {
                 if (!queryStr) {
@@ -61,18 +61,16 @@ export async function highlightElementTextByCss(
 
             indices
                 .sort((a, b) => a.index - b.index)
-                .map(({ index, length }) => {
+                .forEach(({ index, length }) => {
                     const range = new Range();
                     range.setStart(el, index);
                     range.setEnd(el, index + length);
                     allMatchRanges.push(range);
-
                 });
         });
 
     // Create a Highlight object for the ranges.
-    allMatchRanges = allMatchRanges.flat();
-    if (!allMatchRanges || allMatchRanges.length <= 0) {
+    if (allMatchRanges.length <= 0) {
         return;
     }
 

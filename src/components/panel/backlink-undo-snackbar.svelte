@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { createEventDispatcher, onMount, onDestroy } from "svelte";
+    import { createEventDispatcher, onDestroy } from "svelte";
 
     export let visible: boolean = false;
     export let message: string = "已成功吸收素材至正文";
     export let durationSeconds: number = 10;
+    export let triggerCount: number = 0;
 
     const dispatch = createEventDispatcher<{
         undo: void;
@@ -14,7 +15,8 @@
     let progressPercent: number = 100;
     let timer: any = null;
 
-    $: if (visible) {
+    // triggerCount 变化时即使已处于 visible=true 也会重置倒计时
+    $: if (visible && triggerCount >= 0) {
         startCountdown();
     } else {
         clearTimer();

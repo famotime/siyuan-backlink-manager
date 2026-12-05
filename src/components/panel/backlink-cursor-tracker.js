@@ -434,15 +434,5 @@ export function resolveActiveLandingTarget({
         }
     }
 
-    // 3. 兜底使用传入的默认宿主文档
-    if (defaultRootId) {
-        return {
-            rootId: defaultRootId,
-            blockId: "",
-            targetTitle: defaultTitle || "",
-            protyle: null,
-        };
-    }
-
     return null;
 }

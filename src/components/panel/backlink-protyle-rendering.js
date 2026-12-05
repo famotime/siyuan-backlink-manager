@@ -39,8 +39,35 @@ export function syncBacklinkDocumentProtyleState(editor, deps) {
   );
 }
 
-let currentCardObserver = null;
-let currentPendingLazyRenderMap = new Map();
+// 按面板宿主容器隔离懒加载观察器，避免多面板实例（底部/Dock/页签）互相 disconnect 串扰
+const DEFAULT_OBSERVER_HOST_KEY = "__default_backlink_observer_host__";
+const observerEntryByHostMap = new Map();
+const observerEntryByCardMap = new WeakMap();
+
+function getObserverHostKey(hostElement) {
+  return hostElement || DEFAULT_OBSERVER_HOST_KEY;
+}
+
+function clearObserverEntry(entry) {
+  if (!entry) {
+    return;
+  }
+  if (entry.observer) {
+    try {
+      entry.observer.disconnect();
+    } catch {}
+    entry.observer = null;
+  }
+  entry.pendingLazyRenderMap?.clear?.();
+}
+
+function getFallbackObserverEntry() {
+  let latestEntry = null;
+  for (const entry of observerEntryByHostMap.values()) {
+    latestEntry = entry;
+  }
+  return latestEntry;
+}
 
 export function safeDestroyProtyle(editor) {
   if (!editor) {
@@ -135,27 +162,41 @@ export function isElementInViewport(element, container = null, buffer = 200) {
   return rect.bottom >= top && rect.top <= bottom;
 }
 
-export function clearBacklinkCardObserver() {
-  if (currentCardObserver) {
-    try {
-      currentCardObserver.disconnect();
-    } catch {}
-    currentCardObserver = null;
+export function clearBacklinkCardObserver(hostElement = null) {
+  if (hostElement) {
+    const hostKey = getObserverHostKey(hostElement);
+    const entry = observerEntryByHostMap.get(hostKey);
+    clearObserverEntry(entry);
+    observerEntryByHostMap.delete(hostKey);
+    return;
   }
-  currentPendingLazyRenderMap.clear();
+
+  for (const entry of observerEntryByHostMap.values()) {
+    clearObserverEntry(entry);
+  }
+  observerEntryByHostMap.clear();
 }
 
-export function observeBacklinkCardLazyRender(cardElement, renderFn) {
+export function observeBacklinkCardLazyRender(
+  cardElement,
+  renderFn,
+  observerEntry = null,
+) {
+  const targetEntry =
+    observerEntry ||
+    (cardElement ? observerEntryByCardMap.get(cardElement) : null) ||
+    getFallbackObserverEntry();
   if (
     !cardElement ||
-    !currentCardObserver ||
-    typeof currentCardObserver.observe !== "function"
+    !targetEntry?.observer ||
+    typeof targetEntry.observer.observe !== "function"
   ) {
     return false;
   }
-  currentPendingLazyRenderMap.set(cardElement, renderFn);
+  observerEntryByCardMap.set(cardElement, targetEntry);
+  targetEntry.pendingLazyRenderMap.set(cardElement, renderFn);
   try {
-    currentCardObserver.observe(cardElement);
+    targetEntry.observer.observe(cardElement);
     return true;
   } catch {
     return false;
@@ -180,7 +221,7 @@ export function batchRenderBacklinkDocumentGroups({
     IntersectionObserverCtor = globalThis.IntersectionObserver,
   } = deps;
 
-  clearBacklinkCardObserver();
+  clearBacklinkCardObserver(backlinkULElement);
 
   const backlinkDocumentGroupArray = groupBacklinksByDocument(
     backlinkDocumentArray,
@@ -199,6 +240,7 @@ export function batchRenderBacklinkDocumentGroups({
 
   // 视口懒加载调度：支持 IntersectionObserver 时，视口外卡片延迟挂载 Protyle，大幅降低首屏卡顿
   const canUseObserver = typeof IntersectionObserverCtor === "function";
+  let cardObserverEntry = null;
 
   if (canUseObserver) {
     try {
@@ -206,14 +248,15 @@ export function batchRenderBacklinkDocumentGroups({
         findScrollContainer(backlinkULElement) ||
         backlinkULElement?.closest?.(".sy__backlink") ||
         null;
-      currentCardObserver = new IntersectionObserverCtor((entries) => {
+      const pendingLazyRenderMap = new Map();
+      const observer = new IntersectionObserverCtor((entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            const renderFn = currentPendingLazyRenderMap.get(entry.target);
+            const renderFn = pendingLazyRenderMap.get(entry.target);
             if (renderFn) {
-              currentPendingLazyRenderMap.delete(entry.target);
+              pendingLazyRenderMap.delete(entry.target);
               try {
-                currentCardObserver?.unobserve?.(entry.target);
+                observer?.unobserve?.(entry.target);
               } catch {}
               renderFn();
             }
@@ -223,8 +266,10 @@ export function batchRenderBacklinkDocumentGroups({
         root: observerRoot,
         rootMargin: "200px 0px",
       });
+      cardObserverEntry = { observer, pendingLazyRenderMap };
+      observerEntryByHostMap.set(getObserverHostKey(backlinkULElement), cardObserverEntry);
     } catch {
-      currentCardObserver = null;
+      cardObserverEntry = null;
     }
   }
 
@@ -267,14 +312,14 @@ export function batchRenderBacklinkDocumentGroups({
       continue;
     }
 
-    if (currentCardObserver && typeof currentCardObserver.observe === "function") {
+    if (cardObserverEntry?.observer && typeof cardObserverEntry.observer.observe === "function") {
       // 未进入视口的未挂载卡片给预估高度占位，避免几十张空卡片同时挤入视口并发创建 Protyle
       if (editorElement.style) {
         editorElement.style.minHeight = "96px";
       }
       observeBacklinkCardLazyRender(cardElement, () => {
         renderDocumentGroup(documentGroup, documentLiElement, editorElement);
-      });
+      }, cardObserverEntry);
     } else {
       renderDocumentGroup(documentGroup, documentLiElement, editorElement);
     }
@@ -353,6 +398,8 @@ export function renderBacklinkDocumentGroup({
 
   const inViewport = isElementInViewport(cardElement, scrollContainer);
 
+  const cardObserverEntry = cardElement ? observerEntryByCardMap.get(cardElement) : null;
+
   if (
     !inViewport &&
     observeBacklinkCardLazyRender(cardElement, () => {
@@ -365,7 +412,7 @@ export function renderBacklinkDocumentGroup({
         skipPreviousPreviewStateCapture,
         deps,
       });
-    })
+    }, cardObserverEntry)
   ) {
     if (existingEditor) {
       if (!skipPreviousPreviewStateCapture) {
@@ -381,10 +428,10 @@ export function renderBacklinkDocumentGroup({
   }
 
   // 即将挂载新编辑器，若在懒加载队列中则移除并注销观察
-  if (cardElement && currentCardObserver) {
-    currentPendingLazyRenderMap.delete(cardElement);
+  if (cardElement && cardObserverEntry?.observer) {
+    cardObserverEntry.pendingLazyRenderMap.delete(cardElement);
     try {
-      currentCardObserver.unobserve(cardElement);
+      cardObserverEntry.observer.unobserve(cardElement);
     } catch {}
   }
 

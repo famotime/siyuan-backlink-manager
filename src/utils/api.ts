@@ -73,13 +73,13 @@ export async function getDocBlocksOrders(id: BlockId): Promise<string[]> {
 export async function getBlockIsFolded(id: string): Promise<boolean> {
 
     let response = await checkBlockFold(id);
-    let result: boolean;
-    if (isBoolean(response)) {
-        result = response as boolean;
-    } else {
-        result = response.isFolded;
+    if (response == null) {
+        return false;
     }
-    return result;
+    if (isBoolean(response)) {
+        return response as boolean;
+    }
+    return Boolean(response.isFolded);
 };
 
 export async function checkBlockFold(id: string): Promise<any> {
@@ -169,11 +169,15 @@ export async function getBatchBlockIdIndex(ids: string[]): Promise<Map<BlockId, 
     let getSuccess = true;
     try {
         let idObject = await getBlocksIndexes(ids);
-        // 遍历对象的键值对，并将它们添加到 Map 中
-        for (const key in idObject) {
-            if (Object.prototype.hasOwnProperty.call(idObject, key)) {
-                const value = idObject[key];
-                idMap.set(key, value);
+        if (!idObject || typeof idObject !== "object") {
+            getSuccess = false;
+        } else {
+            // 遍历对象的键值对，并将它们添加到 Map 中
+            for (const key in idObject) {
+                if (Object.prototype.hasOwnProperty.call(idObject, key)) {
+                    const value = idObject[key];
+                    idMap.set(key, value);
+                }
             }
         }
     } catch (err) {

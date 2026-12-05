@@ -64,11 +64,15 @@ export async function buildBacklinkPanelData(paramObj, deps) {
       context: collectContext,
     });
   }
-  const blockIdQueryArray = [
-    paramObj.rootId,
-    ...relatedDefBlockCountMap.keys(),
-    ...backlinkDocumentCountMap.keys(),
-  ].filter(Boolean);
+  const blockIdQueryArray = Array.from(
+    new Set(
+      [
+        paramObj.rootId,
+        ...relatedDefBlockCountMap.keys(),
+        ...backlinkDocumentCountMap.keys(),
+      ].filter(Boolean),
+    ),
+  );
   const relatedDefBlockAndDocumentMap = await getBlockInfoMap(
     blockIdQueryArray,
     { generateGetBlockArraySql, sql },

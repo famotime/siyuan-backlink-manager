@@ -57,9 +57,17 @@ export class TabService {
         }
 
         const docTitleElement = currentDocument.querySelector(".protyle-title");
-        let docTitle = currentDocument.querySelector("div.protyle-title__input").textContent;
-        let docId = docTitleElement.getAttribute("data-node-id");
+        const docTitleInput = currentDocument.querySelector("div.protyle-title__input");
+        const docTitle = docTitleInput?.textContent || "";
+        const docId = docTitleElement?.getAttribute("data-node-id") || "";
+        if (!docTitleElement || !docId) {
+            return;
+        }
         TabService.ins.openBacklinkTab(docTitle, docId, null);
+    }
+
+    public destroy() {
+        registeredTabTypeSet.clear();
     }
 
     public pluginAddTab(docId: string, focusBlockId: string) {

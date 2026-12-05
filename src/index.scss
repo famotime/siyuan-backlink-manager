@@ -31,8 +31,7 @@ div.backlink-panel__area .sy__backlink .list-item__document-name {
     border-bottom-right-radius: 0;
     box-sizing: border-box;
 
-    &:hover,
-    &.b3-list-item--focus {
+    &:hover {
         background-color: var(--b3-theme-surface) !important;
         background-image: linear-gradient(var(--b3-list-hover), var(--b3-list-hover)) !important;
     }
@@ -56,12 +55,6 @@ div.backlink-panel__area .sy__backlink .protyle .protyle-wysiwyg [data-node-id].
 }
 
 
-div.backlink-panel__area .block__icon--show.block__icon.disabled {
-    opacity: 0.38;
-    cursor: not-allowed;
-}
-
-
 div.backlink-panel__area .hide-breadcrumb .protyle-breadcrumb__bar,
 div.backlink-panel__area .hide-breadcrumb .backlink-breadcrumb-row,
 .backlink-panel-document-bottom__area .hide-breadcrumb .backlink-breadcrumb-row,
@@ -77,11 +70,6 @@ div.backlink-panel__area .hide-target-block .backlink-target-section-container,
 
 ::highlight(search-result-mark) {
     background-color: var(--b3-protyle-inline-mark-background);
-    color: var(--b3-protyle-inline-mark-color);
-}
-
-::highlight(search-result-focus) {
-    background-color: var(--b3-theme-primary-lighter);
     color: var(--b3-protyle-inline-mark-color);
 }
 

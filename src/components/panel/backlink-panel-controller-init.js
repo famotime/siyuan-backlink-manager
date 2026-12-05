@@ -79,7 +79,7 @@ export function createBacklinkPanelInitCoordinator({
       }
       // reuseExistingQueryParams 分支：沿用现有 state.queryParams（引用未变，无需赋值）
 
-      await updateRenderData();
+      await updateRenderData(generation);
     } catch (error) {
       if (dataGeneration && !dataGeneration.isCurrent(generation)) {
         return;

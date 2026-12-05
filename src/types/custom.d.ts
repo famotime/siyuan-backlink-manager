@@ -1,20 +1,4 @@
 
-type BacklinkParentBlock = DefBlock & {
-    childIdPath: string;
-    inAttrConcat: string;
-    subMarkdown: string;
-};
-
-
-type BacklinkChildBlock = DefBlock & {
-    parentIdPath: string;
-    parentInAttrConcat: string;
-    subMarkdown: string;
-    subInAttrConcat: string;
-};
-
-
-
 type BacklinkBlock = DefBlock & {
     parentBlockType: string;
     parentListItemMarkdown: string;

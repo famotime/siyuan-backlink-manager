@@ -139,3 +139,33 @@ test("DocumentService 通过工厂接入标题图标菜单并使用修正后的�
     assert.doesNotMatch(source, /docuemntContentElement/);
     assert.doesNotMatch(source, /destory/);
 });
+
+test("标题图标菜单支持 getI18n 动态读取英文文案", () => {
+    const { items, menu } = buildMenuCapture();
+    let activeI18n = {};
+    const handlers = createDocumentTitleIconMenuHandlers({
+        getI18n: () => activeI18n,
+    });
+
+    // 模拟 EnvConfig.init 在模块加载后注入真实 i18n
+    activeI18n = {
+        backlinkManager: "Backlink Manager",
+        menuReset: "Reset to default",
+        menuShowBottomPanel: "Always show backlinks at document bottom",
+        menuHideBottomPanel: "Always hide backlinks at document bottom",
+    };
+
+    handlers.handleClickEditorTitleIcon({
+        detail: { menu, data: { rootID: "doc-1" }, protyle: {} },
+    });
+
+    assert.equal(items[0].label, "Backlink Manager");
+    assert.deepEqual(
+        items[0].submenu.map((entry) => entry.label),
+        [
+            "Reset to default",
+            "Always show backlinks at document bottom",
+            "Always hide backlinks at document bottom",
+        ],
+    );
+});

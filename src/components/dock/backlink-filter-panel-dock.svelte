@@ -113,22 +113,11 @@
     }
 </script>
 
-{#if isMobile}
-    <div class="fn__flex-column backlink-panel-dock-container">
-        <BacklinkFilterPanelPageSvelte
-            bind:rootId
-            {focusBlockId}
-            {panelBacklinkViewExpand}
-            {currentTab}
-        />
-    </div>
-{:else}
-    <div class="fn__flex-column backlink-panel-dock-container">
-        <BacklinkFilterPanelPageSvelte
-            bind:rootId
-            {focusBlockId}
-            {panelBacklinkViewExpand}
-            {currentTab}
-        />
-    </div>
-{/if}
+<div class="fn__flex-column backlink-panel-dock-container">
+    <BacklinkFilterPanelPageSvelte
+        bind:rootId
+        {focusBlockId}
+        {panelBacklinkViewExpand}
+        {currentTab}
+    />
+</div>

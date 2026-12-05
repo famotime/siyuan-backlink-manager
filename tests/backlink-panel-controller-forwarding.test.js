@@ -72,3 +72,15 @@ test("backlink results panel exposes a refresh button wired to the refresh handl
   assert.match(source, /aria-label={EnvConfig.ins.i18n.refreshBacklink || "刷新反链"}/);
   assert.match(source, /on:click\|stopPropagation=\{refreshBacklinkPanelToCurrentMainDocument\}/);
 });
+
+test("backlink panel controller imports updateBacklinkTargetSection for setting sync", () => {
+  const source = fs.readFileSync(
+    new URL("../src/components/panel/backlink-panel-controller.js", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(
+    source,
+    /import\s*\{[\s\S]*updateBacklinkTargetSection[\s\S]*\}\s*from "\.\/backlink-document-row\.js";/,
+  );
+});

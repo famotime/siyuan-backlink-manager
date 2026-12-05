@@ -196,9 +196,13 @@ export function collectSiblingBlocks({
       siblingGroup.nextSiblingBlock?.renderMarkdown || "";
     backlinkBlockNode.nextSiblingBlockId =
       siblingGroup.nextSiblingBlock?.id || "";
+    const beforeSiblingBlocks = siblingGroup.beforeSiblingBlocks || [];
+    const afterSiblingBlocks = siblingGroup.afterSiblingBlocks || [];
+    const expandedSiblingBlocks = siblingGroup.expandedSiblingBlocks || [];
+
     applyExpandedSiblingContextToNode({
       backlinkBlockNode,
-      siblingBlocks: siblingGroup.beforeSiblingBlocks || [],
+      siblingBlocks: beforeSiblingBlocks,
       markdownField: "beforeExpandedMarkdown",
       renderMarkdownField: "beforeExpandedRenderMarkdown",
       relatedDefBlockIdSet,
@@ -209,14 +213,12 @@ export function collectSiblingBlocks({
       updateMapCount,
       context,
     });
-    backlinkBlockNode.beforeExpandedBlockIdArray = (
-      siblingGroup.beforeSiblingBlocks || []
-    )
+    backlinkBlockNode.beforeExpandedBlockIdArray = beforeSiblingBlocks
       .map((block) => block?.id)
       .filter(Boolean);
     applyExpandedSiblingContextToNode({
       backlinkBlockNode,
-      siblingBlocks: siblingGroup.afterSiblingBlocks || [],
+      siblingBlocks: afterSiblingBlocks,
       markdownField: "afterExpandedMarkdown",
       renderMarkdownField: "afterExpandedRenderMarkdown",
       relatedDefBlockIdSet,
@@ -227,23 +229,50 @@ export function collectSiblingBlocks({
       updateMapCount,
       context,
     });
-    backlinkBlockNode.afterExpandedBlockIdArray = (
-      siblingGroup.afterSiblingBlocks || []
-    )
+    backlinkBlockNode.afterExpandedBlockIdArray = afterSiblingBlocks
       .map((block) => block?.id)
       .filter(Boolean);
-    applyExpandedSiblingContextToNode({
-      backlinkBlockNode,
-      siblingBlocks: siblingGroup.expandedSiblingBlocks || [],
-      markdownField: "expandedMarkdown",
-      renderMarkdownField: "expandedRenderMarkdown",
-      relatedDefBlockIdSet,
-      getRefBlockId,
-      updateDynamicAnchorMap,
-      updateStaticAnchorMap,
-      updateMaxValueMap,
-      updateMapCount,
-      context,
-    });
+
+    // 若 expandedSiblingBlocks 即为 before + after 的合集，直接拼接已计算结果，避免 2x 重复正则扫描
+    const isCombinedBeforeAfter =
+      (beforeSiblingBlocks.length > 0 || afterSiblingBlocks.length > 0) &&
+      expandedSiblingBlocks.length === beforeSiblingBlocks.length + afterSiblingBlocks.length &&
+      expandedSiblingBlocks.every((block, idx) =>
+        idx < beforeSiblingBlocks.length
+          ? block === beforeSiblingBlocks[idx]
+          : block === afterSiblingBlocks[idx - beforeSiblingBlocks.length],
+      );
+    if (isCombinedBeforeAfter) {
+      const combinedExpandedMarkdown = appendMarkdownSegment(
+        backlinkBlockNode.beforeExpandedMarkdown,
+        backlinkBlockNode.afterExpandedMarkdown,
+      );
+      const combinedExpandedRenderMarkdown = appendMarkdownSegment(
+        backlinkBlockNode.beforeExpandedRenderMarkdown,
+        backlinkBlockNode.afterExpandedRenderMarkdown,
+      );
+      backlinkBlockNode.expandedMarkdown = appendMarkdownSegment(
+        backlinkBlockNode.expandedMarkdown,
+        combinedExpandedMarkdown,
+      );
+      backlinkBlockNode.expandedRenderMarkdown = appendMarkdownSegment(
+        backlinkBlockNode.expandedRenderMarkdown,
+        combinedExpandedRenderMarkdown,
+      );
+    } else {
+      applyExpandedSiblingContextToNode({
+        backlinkBlockNode,
+        siblingBlocks: expandedSiblingBlocks,
+        markdownField: "expandedMarkdown",
+        renderMarkdownField: "expandedRenderMarkdown",
+        relatedDefBlockIdSet,
+        getRefBlockId,
+        updateDynamicAnchorMap,
+        updateStaticAnchorMap,
+        updateMaxValueMap,
+        updateMapCount,
+        context,
+      });
+    }
   }
 }

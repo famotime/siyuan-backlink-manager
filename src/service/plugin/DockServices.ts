@@ -56,6 +56,7 @@ function addBacklinkPanelDock() {
     plugin.addDock({
         config: {
             ...DEFAULT_BACKLINK_DOCK_CONFIG,
+            title: EnvConfig.ins.i18n?.dockTitle || DEFAULT_BACKLINK_DOCK_CONFIG.title,
         },
         data: {},
         type: BACKLINK_PANEL_DOCK_TYPE,

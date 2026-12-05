@@ -70,7 +70,7 @@
     <div class="panel__title backlink-panel__title block__icons">
         <div class="block__logo fn__flex-center" style="font-weight: bold;">
             <span class="block__logoicon b3-icon--wireframe">{@html renderIcon("iconBacklinkPanelFilter", 16)}</span>
-            <span style="margin-left: 6px;">反链管家</span>
+            <span style="margin-left: 6px;">{EnvConfig.ins.i18n.backlinkManager || "反链管家"}</span>
         </div>
         <span class="fn__flex-1"></span>
         <button

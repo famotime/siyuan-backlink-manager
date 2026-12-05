@@ -9,23 +9,18 @@
  */
 
 import {
-    isSelectionInsideCard,
-    getSelectedTextInCard,
-    escapeContainerToTopBlockId,
     resolveActiveLandingTarget,
-    getLastActiveCursor,
     resolveCardSourceBlock,
 } from "./backlink-cursor-tracker.js";
 import {
     checkHeadingCascade,
-    checkIngestSecurityGuards,
     executeSliceIngest,
     executeMoveIngest,
 } from "../../service/backlink/backlink-ingest-service.ts";
 import { timeCapsuleUndoManager } from "../../service/backlink/time-capsule-undo-manager.ts";
 import { CacheManager } from "../../config/CacheManager.ts";
 import { getChildBlocks } from "../../utils/api.ts";
-import { logError, logInfo } from "../../utils/logger.ts";
+import { logError } from "../../utils/logger.ts";
 
 /**
  * 核心素材吸收动作处理
@@ -37,7 +32,6 @@ export async function performMaterialIngest({
     state,
     i18n = {},
     windowRef = globalThis.window,
-    documentRef = globalThis.document,
     onShowSnackbar = null,
     onShowCascadeDialog = null,
     showMessageFn = null,
@@ -202,23 +196,57 @@ export async function performMaterialIngest({
 
     if (cascadeCheck.hasChildren) {
         if (onShowCascadeDialog) {
+            const headingTitle =
+                sourceBlockElement?.textContent?.trim?.() ||
+                activeBacklink?.backlinkBlock?.content ||
+                "";
             // 通过回调激活模态弹窗二次确认
             onShowCascadeDialog({
                 sourceBlockId,
+                headingTitle,
                 childrenCount: cascadeCheck.count,
                 onConfirmCascade: async () => {
                     await doMoveBlock();
                 },
                 onExtractTitleOnly: async () => {
                     // 降级为仅抽取标题文字
-                    const titleText = activeBacklink?.backlinkBlock?.content || "";
-                    await executeSliceIngest({
+                    const titleText =
+                        sourceBlockElement?.textContent?.trim?.() ||
+                        activeBacklink?.backlinkBlock?.content ||
+                        "";
+                    const sliceRes = await executeSliceIngest({
                         sourceBlockId,
                         selectedText: titleText,
                         targetPreviousId: targetPreviousId || undefined,
                         targetParentId: targetParentId || undefined,
                         apiOverrides,
                     });
+                    if (!sliceRes.success) {
+                        showMsg(sliceRes.errorMessage || "提取标题失败");
+                        return;
+                    }
+                    const undoRecord = {
+                        id: `undo_slice_${Date.now()}`,
+                        type: "slice",
+                        timestamp: Date.now(),
+                        sourceRootId,
+                        targetRootId,
+                        blockId: sliceRes.newBlockId || "",
+                        originalData: {
+                            srcBlockId: sourceBlockId,
+                            originalKramdown: sliceRes.originalKramdown || "",
+                            insertedBlockId: sliceRes.newBlockId || "",
+                            wasDeleted: Boolean(sliceRes.wasDeleted),
+                            srcPreviousId: "",
+                            srcParentId: sourceRootId,
+                        },
+                    };
+                    timeCapsuleUndoManager.pushUndoRecord(undoRecord);
+                    CacheManager.ins.invalidateDocumentBacklinkCaches(sourceRootId);
+                    CacheManager.ins.invalidateDocumentBacklinkCaches(targetRootId);
+                    const tipMsg = i18n?.sliceSuccessTip || "已成功提取选中片段至正文";
+                    showMsg(tipMsg);
+                    onShowSnackbar?.(tipMsg, undoRecord);
                 },
             });
             return { success: true, mode: "move_pending_dialog" };

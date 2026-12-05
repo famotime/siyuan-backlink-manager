@@ -169,7 +169,7 @@ const main = async () => {
 
     console.log(`🚀  Ready to release => v${newVersion}`)
 
-    const isValid = /^\d+\.\d+\.\d+$/.test(newVersion)
+    const isValid = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(newVersion)
     if (!isValid) {
       console.log('\n\x1B[31m❌  Invalid version format.\x1B[0m')
       return

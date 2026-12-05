@@ -43,13 +43,6 @@
     padding: 0;
 }
 
-.backlink-panel__area .block-content {
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
-    flex-shrink: 1;
-}
-
 /* ==========================================================================
    面板标题栏
    ========================================================================== */
@@ -273,8 +266,7 @@
     box-sizing: border-box;
 }
 
-.backlink-panel__area .list-item__document-name:hover,
-.backlink-panel__area .list-item__document-name.b3-list-item--focus {
+.backlink-panel__area .list-item__document-name:hover {
     background-color: var(--b3-theme-surface) !important;
     background-image: linear-gradient(var(--b3-list-hover), var(--b3-list-hover)) !important;
 }
@@ -685,8 +677,7 @@
 
 /* 选中的路径层次 / 当前所在层级高亮标识（仅高亮文字，不带边框与底色） */
 .backlink-panel__area .backlink-breadcrumb__item--current,
-.backlink-panel__area .backlink-breadcrumb__item--selected,
-.backlink-panel__area .backlink-breadcrumb__item.active {
+.backlink-panel__area .backlink-breadcrumb__item--selected {
     color: var(--b3-theme-primary);
     background: transparent;
     border: none;

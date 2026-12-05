@@ -76,7 +76,7 @@ export class SettingService {
         let plugin = EnvConfig.ins.plugin;
         if (plugin) {
             logInfo(`反链面板 更新设置配置文件: ${paramJson}`);
-            plugin.saveData(STORAGE_NAME, paramJson);
+            await plugin.saveData(STORAGE_NAME, paramJson);
         }
         this.notifyListeners(key, newValue);
     }
@@ -91,14 +91,14 @@ export class SettingService {
         this.syncDebugFlag();
         logInfo(`反链面板 更新设置配置文件: ${paramJson}`);
         if (plugin) {
-            plugin.saveData(STORAGE_NAME, paramJson);
+            await plugin.saveData(STORAGE_NAME, paramJson);
         }
         this.notifyListeners();
     }
 
     public async createBlocksParentIdIdx() {
         let createdSql = getCreateBlocksParentIdIdxSql();
-        sql(createdSql);
+        await sql(createdSql);
     }
 
 }

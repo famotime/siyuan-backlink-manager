@@ -5,9 +5,6 @@
 
 type DocumentId = string;
 type BlockId = string;
-type NotebookId = string;
-type PreviousID = BlockId;
-type ParentID = BlockId | DocumentId;
 
 // type BlockType = "d" | "s" | "h" | "t" | "i" | "p" | "f" | "audio" | "video" | "other";
 

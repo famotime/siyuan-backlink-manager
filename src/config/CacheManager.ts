@@ -107,6 +107,13 @@ export class CacheManager {
         this.debounceInvalidateTimers.set(rootId, timer);
     }
 
+    public clearPendingInvalidations() {
+        for (const timer of this.debounceInvalidateTimers.values()) {
+            clearTimeout(timer);
+        }
+        this.debounceInvalidateTimers.clear();
+    }
+
 
     public setBacklinkFilterPanelLastCriteria(rootId: string, value: BacklinkPanelFilterCriteria) {
         this.backlinkFilterPanelLastCriteriaCache.set(rootId, value, this.dayTtl);

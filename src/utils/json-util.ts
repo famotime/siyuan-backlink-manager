@@ -9,11 +9,3 @@ export function setReplacer(_key, value) {
     return value;
 }
 
-// 自定义 reviver 函数，在反序列化时将数组转换回 Set 对象
-export function setReviver(_key, value) {
-    if (value && value._type === 'Set') {
-        return new Set(value._value);
-    }
-    return value;
-}
-

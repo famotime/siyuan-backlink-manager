@@ -176,8 +176,19 @@ export function buildBacklinkBreadcrumbFullPath(breadcrumbItems = []) {
     .join(" › ");
 }
 
+function escapeBreadcrumbHtml(value = "") {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 export function buildBacklinkBreadcrumbItemsHtml(breadcrumbItems = []) {
-  const fullPath = buildBacklinkBreadcrumbFullPath(breadcrumbItems);
+  const fullPath = escapeBreadcrumbHtml(
+    buildBacklinkBreadcrumbFullPath(breadcrumbItems),
+  );
   const visibleItems = collapseBacklinkBreadcrumbItems(breadcrumbItems);
   const count = visibleItems.length;
   return visibleItems
@@ -194,11 +205,11 @@ export function buildBacklinkBreadcrumbItemsHtml(breadcrumbItems = []) {
         ? " backlink-breadcrumb__item--current"
         : "";
       const nodeIdAttr =
-        item.clickable && item.id ? ` data-node-id="${item.id}"` : "";
+        item.clickable && item.id ? ` data-node-id="${escapeBreadcrumbHtml(item.id)}"` : "";
       // 末级悬停展示完整路径，弥补折叠后中间层级的信息缺失
       const ariaAttr =
         isLast && fullPath ? ` aria-label="${fullPath}" title="${fullPath}"` : "";
-      return `<span class="protyle-breadcrumb__item backlink-breadcrumb__item${ellipsisClass}${clickableClass}${currentClass}"${nodeIdAttr}${ariaAttr}>${item.label}</span>`;
+      return `<span class="protyle-breadcrumb__item backlink-breadcrumb__item${ellipsisClass}${clickableClass}${currentClass}"${nodeIdAttr}${ariaAttr}>${escapeBreadcrumbHtml(item.label)}</span>`;
     })
     .join("");
 }

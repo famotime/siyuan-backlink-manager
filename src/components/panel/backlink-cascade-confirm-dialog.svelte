@@ -1,9 +1,18 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte";
+    import { EnvConfig } from "@/config/EnvConfig";
 
     export let visible: boolean = false;
     export let headingTitle: string = "";
     export let childrenCount: number = 0;
+
+    $: i18n = EnvConfig.ins.i18n || {};
+    $: warningDescText = (
+        i18n.cascadeWarningDesc ||
+        "目标标题「${x}」下辖包含 ${y} 个子块"
+    )
+        .replace("${x}", headingTitle || "未命名标题")
+        .replace("${y}", String(childrenCount));
 
     const dispatch = createEventDispatcher<{
         confirmCascade: void;
@@ -45,11 +54,11 @@
         <div class="b3-dialog__box" role="dialog" aria-modal="true">
             <div class="b3-dialog__header">
                 <span class="ft__warning">⚠️</span>
-                <span class="b3-dialog__title">标题级联结构迁移警示</span>
+                <span class="b3-dialog__title">{i18n.cascadeWarningTitle || "标题级联结构迁移警示"}</span>
             </div>
             <div class="b3-dialog__content">
                 <p class="cascade-warning-desc">
-                    目标标题 <strong>「{headingTitle || "未命名标题"}」</strong> 下辖包含 <strong>{childrenCount}</strong> 个子块（包含段落、列表或引用块）。
+                    {warningDescText}
                 </p>
                 <p class="cascade-warning-sub">
                     整块物理搬移将连同这 {childrenCount} 个子块整体迁移至当前正文，全库反链与引用关系将由思源内核自动重定向。
@@ -59,11 +68,11 @@
                 <button class="b3-button b3-button--cancel" on:click={handleCancel}>
                     取消 (Esc)
                 </button>
-                <button class="b3-button b3-button--text" on:click={handleExtractTitleOnly} title="仅将标题文本抽取为普通段落插入，不移动下辖子块">
-                    仅抽取标题文字
+                <button class="b3-button b3-button--text" on:click={handleExtractTitleOnly} title={i18n.extractTitleOnly || "仅抽取标题文字"}>
+                    {i18n.extractTitleOnly || "仅抽取标题文字"}
                 </button>
                 <button class="b3-button b3-button--warning" on:click={handleConfirm}>
-                    整块连同子块迁移 (Ctrl+Enter)
+                    {i18n.confirmCascadeMove || "整块连同子块迁移"} (Ctrl+Enter)
                 </button>
             </div>
         </div>

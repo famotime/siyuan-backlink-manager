@@ -156,8 +156,11 @@ export function calculateSliceDiffWithIAL(
         };
     }
 
+    const ialSuffix = ialString
+        ? (ialString.startsWith("\n") ? ialString : `\n${ialString.trim()}`)
+        : "";
     return {
-        updatedKramdown: remainingBody + (ialString.startsWith("\n") ? ialString : `\n${ialString.trim()}`),
+        updatedKramdown: remainingBody + ialSuffix,
         extractedText,
         isEmptyAfterExtraction: false,
     };
@@ -323,12 +326,26 @@ export async function executeSliceIngest({
             const delOk = await deleteBlockFn(sourceBlockId);
             if (!delOk) {
                 logError(`切片全选抽空后删除源块失败: ${sourceBlockId}`);
+                return {
+                    success: false,
+                    mode: "slice",
+                    sourceBlockId,
+                    newBlockId,
+                    errorMessage: "目标块已插入，但删除原块失败",
+                };
             }
             wasDeleted = true;
         } else {
             const updateOk = await updateBlockFn("markdown", diffResult.updatedKramdown, sourceBlockId);
             if (!updateOk) {
                 logError(`切片后更新源块失败: ${sourceBlockId}`);
+                return {
+                    success: false,
+                    mode: "slice",
+                    sourceBlockId,
+                    newBlockId,
+                    errorMessage: "目标块已插入，但更新原块失败",
+                };
             }
         }
 

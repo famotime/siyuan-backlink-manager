@@ -20,6 +20,13 @@ function escapeHtmlAttr(value = "") {
     .replace(/>/g, "&gt;");
 }
 
+function escapeHtmlText(value = "") {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 export function buildBacklinkTargetBlockItemHtml(targetBlock = {}, i18n = {}) {
   const blockId = String(targetBlock?.id || "").trim();
   const rootId = String(targetBlock?.rootId || targetBlock?.root_id || "").trim();
@@ -32,8 +39,9 @@ export function buildBacklinkTargetBlockItemHtml(targetBlock = {}, i18n = {}) {
     (isDocument ? i18n?.docTitleFallback || "文档标题" : i18n?.refBlockFallback || "被引用的块");
   const iconHref = getBlockTypeIconHref?.(blockType, blockSubType) || "#iconFile";
   const tooltipText = `${displayContent}${i18n?.clickToLocate || "（点击跳转定位）"}`;
+  const escapedTooltip = escapeHtmlAttr(tooltipText);
 
-  return `<div class="backlink-target-card b3-tooltips b3-tooltips__s" data-target-block-id="${blockId}" data-target-root-id="${rootId}" data-target-type="${blockType}" aria-label="${tooltipText}" title="${tooltipText}"><svg class="b3-list-item__graphic backlink-target-card__icon" style="fill:none!important;"><use xlink:href="${iconHref}"></use></svg><span class="backlink-target-card__text">${displayContent}</span></div>`;
+  return `<div class="backlink-target-card b3-tooltips b3-tooltips__s" data-target-block-id="${escapeHtmlAttr(blockId)}" data-target-root-id="${escapeHtmlAttr(rootId)}" data-target-type="${escapeHtmlAttr(blockType)}" aria-label="${escapedTooltip}" title="${escapedTooltip}"><svg class="b3-list-item__graphic backlink-target-card__icon" style="fill:none!important;"><use xlink:href="${iconHref}"></use></svg><span class="backlink-target-card__text">${escapeHtmlText(displayContent)}</span></div>`;
 }
 
 export function buildBacklinkTargetSectionHtml(
@@ -158,22 +166,21 @@ function buildBacklinkContextControlRowHtml(contextControlState = {}, i18n = {})
   const matchHintStyle = normalizedState.isMatchHidden && normalizedState.matchSourceLabel ? "" : " display: none;";
 
   return `
-<div class="backlink-context-control-row" data-context-level="${normalizedState.levelLabel}">
-<button type="button" class="block__icon ariaLabel backlink-context-step-button previous" aria-label="${i18n?.stepPrevLevelAria || "切换到上一个上下文层级"}"${previousDisabledAttr}>
+<div class="backlink-context-control-row" data-context-level="${escapeHtmlAttr(normalizedState.levelLabel)}">
+<button type="button" class="block__icon ariaLabel backlink-context-step-button previous" aria-label="${escapeHtmlAttr(i18n?.stepPrevLevelAria || "切换到上一个上下文层级")}"${previousDisabledAttr}>
 ${renderIcon("iconBlChevronLeft")}
 </button>
 <div class="backlink-context-state-group">${buildBacklinkContextStateGroupHtml(normalizedState.contextVisibilityLevel, i18n)}</div>
-<button type="button" class="block__icon ariaLabel backlink-context-step-button next" aria-label="${i18n?.stepNextLevelAria || "切换到下一个上下文层级"}"${nextDisabledAttr}>
+<button type="button" class="block__icon ariaLabel backlink-context-step-button next" aria-label="${escapeHtmlAttr(i18n?.stepNextLevelAria || "切换到下一个上下文层级")}"${nextDisabledAttr}>
 ${renderIcon("iconBlChevronRight")}
 </button>
-<span class="b3-list-item__meta ariaLabel backlink-context-match-hint" data-target-level="${normalizedState.matchTargetLevel}" aria-label="${matchHintTooltip}" title="${matchHintTooltip}" style="${matchHintStyle}">${matchHintText}</span>
-<span class="b3-list-item__meta backlink-context-budget-hint">${normalizedState.budgetHint}</span>
+<span class="b3-list-item__meta ariaLabel backlink-context-match-hint" data-target-level="${escapeHtmlAttr(normalizedState.matchTargetLevel)}" aria-label="${escapeHtmlAttr(matchHintTooltip)}" title="${escapeHtmlAttr(matchHintTooltip)}" style="${matchHintStyle}">${escapeHtmlText(matchHintText)}</span>
+<span class="b3-list-item__meta backlink-context-budget-hint">${escapeHtmlText(normalizedState.budgetHint)}</span>
 </div>`;
 }
 
 export function buildBacklinkDocumentListItemHtml({
   documentName = "",
-  docAriaText = "",
   progressText = "",
   breadcrumbItems = [],
   contextControlState = {},
@@ -184,34 +191,35 @@ export function buildBacklinkDocumentListItemHtml({
     ? ` class="b3-list-item__text ariaLabel" data-position="parentE" data-tooltip-encoding="none" data-delay="200" aria-label="${escapeHtmlAttr(trimmedDocName)}"`
     : ` class="b3-list-item__text"`;
   const progressTooltip = buildBacklinkProgressTooltip(progressText);
+  const escapedProgressTooltip = escapeHtmlAttr(progressTooltip);
   const progressAriaAttr = progressTooltip
-    ? ` aria-label="${progressTooltip}" title="${progressTooltip}"`
+    ? ` aria-label="${escapedProgressTooltip}" title="${escapedProgressTooltip}"`
     : "";
 
   return `
 <div class="backlink-document-header-row">
 <div class="backlink-document-title-row">
-<span style="padding-left: 4px;margin-right: 2px" class="b3-list-item__toggle b3-list-item__toggle--hl" aria-label="${i18n?.toggleDocAria || "展开/折叠文档"}">
+<span style="padding-left: 4px;margin-right: 2px" class="b3-list-item__toggle b3-list-item__toggle--hl" aria-label="${escapeHtmlAttr(i18n?.toggleDocAria || "展开/折叠文档")}">
 <svg class="b3-list-item__arrow b3-list-item__arrow--open" style="fill:none!important;"><use xlink:href="#iconBlChevronRight"></use></svg>
 </span>
 <svg class="b3-list-item__graphic" style="fill:none!important;"><use xlink:href="#iconFile"></use></svg>
 <span${docTitleAttrs}>
-${documentName}
+${escapeHtmlText(documentName)}
 </span>
 <span class="backlink-document-action-group">
-<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${i18n?.ingestMaterialAria || "移动光标所在块或选中内容至编辑区"}"><use xlink:href="#iconBlIngest"></use></svg>
-<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${i18n?.deleteDocAria || "删除来源文档"}"><use xlink:href="#iconBlTrash"></use></svg>
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-ingest" data-action="ingest" style="fill:none!important;" aria-label="${escapeHtmlAttr(i18n?.ingestMaterialAria || "移动光标所在块或选中内容至编辑区")}"><use xlink:href="#iconBlIngest"></use></svg>
+<svg class="b3-list-item__graphic ariaLabel backlink-action-button backlink-action-delete" style="fill:none!important;" aria-label="${escapeHtmlAttr(i18n?.deleteDocAria || "删除来源文档")}"><use xlink:href="#iconBlTrash"></use></svg>
 </span>
 <span class="backlink-document-nav-group">
-<svg class="b3-list-item__graphic counter ariaLabel backlink-nav-button previous-backlink-icon" style="fill:none!important;" aria-label="${i18n?.prevBacklinkAria || "上一个反链块"}"><use xlink:href="#iconBlChevronLeft"></use></svg>
-<span class="b3-list-item__meta b3-tooltips b3-tooltips__s backlink-nav-progress"${progressAriaAttr}>${progressText}</span>
-<svg class="b3-list-item__graphic counter ariaLabel backlink-nav-button next-backlink-icon" style="fill:none!important;" aria-label="${i18n?.nextBacklinkAria || "下一个反链块"}"><use xlink:href="#iconBlChevronRight"></use></svg>
+<svg class="b3-list-item__graphic counter ariaLabel backlink-nav-button previous-backlink-icon" style="fill:none!important;" aria-label="${escapeHtmlAttr(i18n?.prevBacklinkAria || "上一个反链块")}"><use xlink:href="#iconBlChevronLeft"></use></svg>
+<span class="b3-list-item__meta b3-tooltips b3-tooltips__s backlink-nav-progress"${progressAriaAttr}>${escapeHtmlText(progressText)}</span>
+<svg class="b3-list-item__graphic counter ariaLabel backlink-nav-button next-backlink-icon" style="fill:none!important;" aria-label="${escapeHtmlAttr(i18n?.nextBacklinkAria || "下一个反链块")}"><use xlink:href="#iconBlChevronRight"></use></svg>
 </span>
 </div>
 ${buildBacklinkContextControlRowHtml(contextControlState, i18n)}
-<div class="protyle-breadcrumb__bar protyle-breadcrumb__bar--nowrap backlink-breadcrumb-row" title="${buildBacklinkBreadcrumbFullPath(
+<div class="protyle-breadcrumb__bar protyle-breadcrumb__bar--nowrap backlink-breadcrumb-row" title="${escapeHtmlAttr(buildBacklinkBreadcrumbFullPath(
     breadcrumbItems,
-  )}">${buildBacklinkBreadcrumbItemsHtml(
+  ))}">${buildBacklinkBreadcrumbItemsHtml(
     breadcrumbItems,
   )}</div>
 </div>

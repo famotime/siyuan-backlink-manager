@@ -56,6 +56,7 @@ import { navigateToOpenedDocumentBlock } from "./backlink-opened-document.js";
 import {
   createBacklinkDocumentListItemElement,
   updateBacklinkDocumentLiNavigation,
+  updateBacklinkTargetSection,
 } from "./backlink-document-row.js";
 import {
   captureBacklinkProtyleState,
@@ -118,17 +119,18 @@ export function createBacklinkPanelController(state) {
   let preClickOpenArea = "focus";
   let lastKnownFocusedWndElement = null;
   let detachDocumentInteractionTracking = null;
+  let detachULEvents = null;
   // 数据管线代际守卫：initBaseData / 组内刷新可并发触发，过期流程不得写入状态
   const dataGeneration = createGenerationToken();
   const editorRegistry = createEditorRegistry(state);
   const { getEditors, addEditor, removeEditor, clearEditors } = editorRegistry;
 
   function emitLoadedProtyleStatic(protyle) {
-    EnvConfig.ins.plugin.app.plugins.forEach((item) => {
+    EnvConfig.ins.plugin?.app?.plugins?.forEach?.((item) => {
       if (item.name !== IMAGE_PIN_PREVIEW_PLUGIN_NAME) {
         return;
       }
-      item.eventBus.emit("loaded-protyle-static", {
+      item.eventBus?.emit?.("loaded-protyle-static", {
         protyle: protyle.protyle,
       });
     });
@@ -140,28 +142,30 @@ export function createBacklinkPanelController(state) {
     }
     BacklinkFilterPanelAttributeService.ins.updatePanelCriteria(state.rootId, {
       queryParams: state.queryParams,
-      backlinkPanelFilterViewExpand: state.panelFilterViewExpand,
+      backlinkPanelFilterViewExpand: state.panelBacklinkViewExpand,
     });
   }
 
   function initEvent() {
-    if (!state.backlinkULElement) {
+    const ulElement = state.backlinkULElement;
+    if (!ulElement) {
       return;
     }
-    state.backlinkULElement.addEventListener("mouseleave", () => {
-      clearProtyleGutters(state.backlinkULElement);
-    });
-    state.backlinkULElement.addEventListener("mousemove", (event) => {
+    detachULEvents?.();
+
+    const handleMouseLeave = () => {
+      clearProtyleGutters(ulElement);
+    };
+    const handleMouseMove = (event) => {
       const target = event.target;
       if (
         (target && target.classList?.contains("b3-list-item__text")) ||
         target?.classList?.contains("list-item__document-name")
       ) {
-        clearProtyleGutters(state.backlinkULElement);
+        clearProtyleGutters(ulElement);
       }
-    });
-
-    state.backlinkULElement.addEventListener("keydown", (event) => {
+    };
+    const handleKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         const target = event.target;
         const documentLi =
@@ -179,7 +183,17 @@ export function createBacklinkPanelController(state) {
           }
         }
       }
-    });
+    };
+
+    ulElement.addEventListener("mouseleave", handleMouseLeave);
+    ulElement.addEventListener("mousemove", handleMouseMove);
+    ulElement.addEventListener("keydown", handleKeyDown);
+
+    detachULEvents = () => {
+      ulElement.removeEventListener("mouseleave", handleMouseLeave);
+      ulElement.removeEventListener("mousemove", handleMouseMove);
+      ulElement.removeEventListener("keydown", handleKeyDown);
+    };
 
     if (!detachDocumentInteractionTracking) {
       detachDocumentInteractionTracking = attachDocumentInteractionTracking();
@@ -468,7 +482,7 @@ export function createBacklinkPanelController(state) {
     batchRenderBacklinkDocumentGroups,
     isArrayEmpty,
     documentRef: document,
-    emptyContentText: window.siyuan.languages.emptyContent,
+    emptyContentText: window?.siyuan?.languages?.emptyContent || "",
     createBacklinkDocumentListItemElement,
     mouseDownBacklinkDocumentLiElement: (event) =>
       mouseDownBacklinkDocumentLiElement(event),
@@ -516,7 +530,7 @@ export function createBacklinkPanelController(state) {
   }
 
   function clearBacklinkProtyleList() {
-    clearBacklinkCardObserver();
+    clearBacklinkCardObserver(state.backlinkULElement);
     const editors = getEditors();
     detachAllDocumentGroupRefreshTracking();
     if (isArrayNotEmpty(editors)) {
@@ -547,7 +561,7 @@ export function createBacklinkPanelController(state) {
     resolveBacklinkPanelRefreshRootId,
     CacheManager,
     clearBacklinkProtyleList,
-    updateRenderData: async () => updateRenderData(),
+    updateRenderData: async (generation = null) => updateRenderData(generation),
     envConfig: EnvConfig.ins,
     dataGeneration,
   });
@@ -770,8 +784,8 @@ export function createBacklinkPanelController(state) {
     dataGeneration,
   });
 
-  async function updateRenderData() {
-    return panelDataCoordinator.updateRenderData();
+  async function updateRenderData(generation = null) {
+    return panelDataCoordinator.updateRenderData(generation);
   }
 
   function navigateBacklinkDocument(event, direction) {
@@ -842,6 +856,8 @@ export function createBacklinkPanelController(state) {
       // 清理关键词输入防抖计时器，避免销毁后触发 updateRenderData 重建编辑器
       clearTimeout(state.inputChangeTimeoutId);
       detachAllDocumentGroupRefreshTracking();
+      detachULEvents?.();
+      detachULEvents = null;
       detachDocumentInteractionTracking?.();
       detachDocumentInteractionTracking = null;
     },

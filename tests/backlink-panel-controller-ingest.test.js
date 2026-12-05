@@ -371,3 +371,43 @@ test("performMaterialIngest slices from context block when text is selected with
     assert.equal(kramdownRequestedBlockId, "context-block-selected");
     assert.notEqual(kramdownRequestedBlockId, "link-block-default");
 });
+
+test("performMaterialIngest forwards headingTitle to cascade dialog and records undo on extractTitleOnly", async () => {
+    clearLastActiveCursor();
+    setLastActiveCursor({
+        rootId: "target-doc-1",
+        blockId: "target-anchor-1",
+    });
+    timeCapsuleUndoManager.clearUndoStack();
+
+    let capturedDialog = null;
+    let snackbarCount = 0;
+
+    const res = await performMaterialIngest({
+        documentGroup: {
+            documentId: "src-doc-1",
+            activeBacklink: { backlinkBlock: { id: "heading-b-1", content: "重要章节标题" } },
+        },
+        documentLiElement: { contains: () => false },
+        state: { rootId: "target-doc-1" },
+        windowRef: { getSelection: () => ({ isCollapsed: true }) },
+        onShowCascadeDialog: (payload) => {
+            capturedDialog = payload;
+        },
+        onShowSnackbar: () => {
+            snackbarCount += 1;
+        },
+        apiOverrides: {
+            getHeadingChildrenIDs: async () => ["c1", "c2"],
+            getBlockKramdown: async () => ({ kramdown: "## 重要章节标题{: id='heading-b-1'}" }),
+            insertBlock: async () => ({ newBlockId: "new-title-only-1", transactions: [] }),
+            updateBlock: async () => true,
+        },
+    });
+
+    assert.equal(res.mode, "move_pending_dialog");
+    assert.equal(capturedDialog.headingTitle, "重要章节标题");
+    await capturedDialog.onExtractTitleOnly();
+    assert.equal(snackbarCount, 1);
+    assert.equal(timeCapsuleUndoManager.getUndoStack().length, 1);
+});

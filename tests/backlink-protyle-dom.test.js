@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 
 import {
+  captureBacklinkProtyleState,
   expandBacklinkHeadingMore,
   foldListItemNodeByIdSet,
 } from "../src/components/panel/backlink-protyle-dom.js";
@@ -79,5 +80,48 @@ test("expandBacklinkHeadingMore reveals breadcrumb siblings before the bar and r
 
   assert.deepEqual(hiddenSibling.classList.removed, ["fn__none"]);
   assert.equal(moreElement.removed, true);
+});
+
+test("captureBacklinkProtyleState resolves documentLiElement in .backlink-card DOM layout", () => {
+  const documentLiElement = {
+    getAttribute(attr) {
+      if (attr === "data-backlink-block-id") return "block-42";
+      if (attr === "data-node-id") return "doc-42";
+      return null;
+    },
+    classList: {
+      contains: (cls) => cls === "backlink-hide",
+    },
+  };
+  const cardElement = {
+    querySelector: (selector) =>
+      selector === ".list-item__document-name" ? documentLiElement : null,
+  };
+  const wysiwygEl = {
+    querySelectorAll: () => [
+      { getAttribute: () => "li-1" },
+    ],
+    querySelector: () => null,
+  };
+  const contentElement = {
+    closest: (selector) => (selector === ".backlink-card" ? cardElement : null),
+    parentElement: {
+      previousElementSibling: null,
+    },
+    querySelector: (selector) =>
+      selector === "div.protyle-wysiwyg" ? wysiwygEl : null,
+  };
+
+  const state = captureBacklinkProtyleState({
+    protyle: { contentElement },
+  });
+
+  assert.deepEqual(state, {
+    backlinkBlockId: "block-42",
+    backlinkRootId: "doc-42",
+    isFolded: true,
+    foldedItemIds: ["li-1"],
+    expandHeadingMore: true,
+  });
 });
 

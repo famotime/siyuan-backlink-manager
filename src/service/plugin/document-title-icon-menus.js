@@ -9,6 +9,7 @@
  * @param {Function} [handlers.handleDestroyProtyle] 处理编辑器销毁事件
  * @param {Function} [handlers.destroyPanel] 销毁反链面板实例
  * @param {Object} [handlers.i18n] 插件 i18n 文案对象（菜单标签），缺省回退中文
+ * @param {Function|null} [handlers.getI18n] 动态读取 i18n 文案对象的回调
  */
 export function createDocumentTitleIconMenuHandlers({
     updateDocumentBottomShowPanel,
@@ -17,19 +18,41 @@ export function createDocumentTitleIconMenuHandlers({
     handleDestroyProtyle,
     destroyPanel,
     i18n = {},
+    getI18n = null,
 } = {}) {
+    function resolveI18n() {
+        return typeof getI18n === "function" ? (getI18n() || {}) : (i18n || {});
+    }
+
+    function syncBottomAttrOnProtyle(contentElement, value) {
+        const attrKey = "custom-document-bottom-show-backlink-filter-panel";
+        const attrValue = value ? String(value) : "";
+        const target = contentElement?.matches?.(".protyle-wysiwyg--attr")
+            ? contentElement
+            : contentElement?.querySelector?.(".protyle-wysiwyg--attr");
+        if (target?.setAttribute) {
+            if (attrValue) {
+                target.setAttribute(attrKey, attrValue);
+            } else {
+                target.removeAttribute?.(attrKey);
+            }
+        }
+    }
+
     function getDocumentBlockIconMenus(e) {
-        let rootId = e.detail.data.rootID;
+        let rootId = e?.detail?.data?.rootID;
         if (!rootId) {
             return;
         }
+        const resolvedI18n = resolveI18n();
         let submenus = [];
         submenus.push({
-            label: i18n?.menuReset || "恢复默认",
+            label: resolvedI18n?.menuReset || "恢复默认",
             click: async () => {
                 await updateDocumentBottomShowPanel(rootId, null);
+                const documentContentElement = e?.detail?.protyle?.contentElement;
+                syncBottomAttrOnProtyle(documentContentElement, null);
                 if (isDocumentBottomDisplayEnabled()) {
-                    let documentContentElement = e.detail.protyle.contentElement;
                     await refreshBacklinkPanelToBottom(documentContentElement, rootId, null);
                 } else {
                     handleDestroyProtyle(e);
@@ -37,19 +60,20 @@ export function createDocumentTitleIconMenuHandlers({
             }
         });
         submenus.push({
-            label: i18n?.menuShowBottomPanel || "始终显示该文档底部反链",
+            label: resolvedI18n?.menuShowBottomPanel || "始终显示该文档底部反链",
             click: async () => {
                 await updateDocumentBottomShowPanel(rootId, 1);
-
-                let documentContentElement = e.detail.protyle.contentElement;
+                const documentContentElement = e?.detail?.protyle?.contentElement;
+                syncBottomAttrOnProtyle(documentContentElement, 1);
                 await refreshBacklinkPanelToBottom(documentContentElement, rootId, null);
             }
         });
         submenus.push({
-            label: i18n?.menuHideBottomPanel || "始终隐藏该文档底部反链",
+            label: resolvedI18n?.menuHideBottomPanel || "始终隐藏该文档底部反链",
             click: async () => {
-                updateDocumentBottomShowPanel(rootId, -1);
-                let documentContentElement = e.detail.protyle.contentElement;
+                await updateDocumentBottomShowPanel(rootId, -1);
+                const documentContentElement = e?.detail?.protyle?.contentElement;
+                syncBottomAttrOnProtyle(documentContentElement, -1);
                 destroyPanel(documentContentElement);
             }
         });
@@ -58,10 +82,11 @@ export function createDocumentTitleIconMenuHandlers({
     }
 
     function handleClickEditorTitleIcon(e) {
+        const resolvedI18n = resolveI18n();
         (e.detail.menu).addItem({
             icon: "iconBacklinkPanelFilter",
             type: "submenu",
-            label: "反链管家",
+            label: resolvedI18n?.backlinkManager || "反链管家",
             submenu: getDocumentBlockIconMenus(e)
         });
     }

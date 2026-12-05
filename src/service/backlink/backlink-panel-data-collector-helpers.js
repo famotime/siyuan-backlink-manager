@@ -1,3 +1,12 @@
+function hasCurDocDefBlockId(curDocDefBlockIdCollection, blockId) {
+  if (curDocDefBlockIdCollection instanceof Set) {
+    return curDocDefBlockIdCollection.has(blockId);
+  }
+  return Array.isArray(curDocDefBlockIdCollection)
+    ? curDocDefBlockIdCollection.includes(blockId)
+    : false;
+}
+
 export function trackRelatedDefBlockId({
   backlinkBlockNode,
   relatedDefBlockId,
@@ -13,7 +22,7 @@ export function trackRelatedDefBlockId({
   backlinkBlockNode.includeRelatedDefBlockIds.add(relatedDefBlockId);
   backlinkBlockNode.includeCurBlockDefBlockIds?.add?.(relatedDefBlockId);
 
-  if (curDocDefBlockIdArray.includes(relatedDefBlockId)) {
+  if (hasCurDocDefBlockId(curDocDefBlockIdArray, relatedDefBlockId)) {
     backlinkBlockNode.includeDirectDefBlockIds.add(relatedDefBlockId);
     return;
   }
@@ -38,7 +47,7 @@ export function trackRelatedDefBlockIdWithoutDuplicates({
 }) {
   backlinkBlockNode.includeRelatedDefBlockIds.add(relatedDefBlockId);
 
-  if (curDocDefBlockIdArray.includes(relatedDefBlockId)) {
+  if (hasCurDocDefBlockId(curDocDefBlockIdArray, relatedDefBlockId)) {
     backlinkBlockNode.includeDirectDefBlockIds.add(relatedDefBlockId);
     return;
   }

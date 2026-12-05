@@ -157,35 +157,6 @@ export function getBacklinkDocumentPreClickOpenArea({
   });
 }
 
-export function getBacklinkDocumentOpenDebugSnapshot({
-  currentTab = null,
-  documentRef = globalThis.document,
-} = {}) {
-  const currentTabHeadElement = getBacklinkDocumentCurrentTabHeadElement(
-    currentTab,
-  );
-  const currentWndElement = getBacklinkDocumentCurrentWndElement(currentTab);
-  const activeElement = documentRef?.activeElement || null;
-  const focusedWndElement = getBacklinkDocumentFocusedWndElement(documentRef);
-  const activeWndElement =
-    documentRef?.querySelector?.("div.layout__wnd--active") || null;
-  const activeTabElement =
-    documentRef?.querySelector?.("li.item--focus") || null;
-
-  return {
-    currentTab: getBacklinkDocumentTabElementDebugInfo(currentTabHeadElement),
-    activeTab: getBacklinkDocumentTabElementDebugInfo(activeTabElement),
-    activeElement: getBacklinkDocumentElementDebugInfo(activeElement),
-    focusedWnd: getBacklinkDocumentWndElementDebugInfo(focusedWndElement),
-    currentWnd: getBacklinkDocumentWndElementDebugInfo(currentWndElement),
-    activeWnd: getBacklinkDocumentWndElementDebugInfo(activeWndElement),
-    inferredPreClickOpenArea: getBacklinkDocumentPreClickOpenArea({
-      currentTab,
-      documentRef,
-    }),
-  };
-}
-
 export function resolveBacklinkDocumentOpenArea(
   requestedOpenArea = "focus",
   preClickOpenArea = "focus",

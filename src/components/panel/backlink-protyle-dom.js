@@ -187,7 +187,11 @@ export function captureBacklinkProtyleState(editor) {
     return null;
   }
 
+  // 在真实 DOM 中 contentElement 位于 div.backlink-document-editor 内，
+  // 需先定位所属卡片标题行，再回退到旧层级路径兼容测试桩
   const documentLiElement =
+    editor.protyle.contentElement.closest?.(".backlink-card")?.querySelector?.(".list-item__document-name") ||
+    editor.protyle.contentElement.parentElement?.parentElement?.previousElementSibling ||
     editor.protyle.contentElement.parentElement?.previousElementSibling;
   if (!documentLiElement) {
     return null;

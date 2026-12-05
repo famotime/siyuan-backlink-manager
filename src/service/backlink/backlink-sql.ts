@@ -115,7 +115,7 @@ export function generateGetBlockArraySql(
 
 export function getCreateBlocksParentIdIdxSql() {
     let sql = `
-    CREATE INDEX idx_blocks_parent_id_backlink_panel_plugin ON blocks(parent_id);
+    CREATE INDEX IF NOT EXISTS idx_blocks_parent_id_backlink_panel_plugin ON blocks(parent_id);
     `;
     return cleanSpaceText(sql);
 }

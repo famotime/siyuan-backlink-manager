@@ -1507,3 +1507,54 @@ test("batchRenderBacklinkDocumentGroups sets IntersectionObserver root to real s
   assert.equal(observerConfigs.length, 1);
   assert.equal(observerConfigs[0].root, backlinkListEl);
 });
+
+test("clearBacklinkCardObserver isolates observer cleanup by hostElement", () => {
+  const disconnectedHosts = [];
+
+  function makeMockObserver(hostName) {
+    return class {
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        disconnectedHosts.push(hostName);
+      }
+    };
+  }
+
+  const hostA = { name: "hostA", closest: () => null, append() {} };
+  const hostB = { name: "hostB", closest: () => null, append() {} };
+
+  const makeDeps = (hostName) => ({
+    groupBacklinksByDocument: () => [
+      { documentId: "doc-1", backlinks: [{ backlinkBlock: { id: "b-1", root_id: "doc-1" } }] },
+    ],
+    isArrayEmpty,
+    documentRef: {
+      createElement: () => ({ classList: { add() {} }, style: {}, setAttribute() {}, append() {} }),
+    },
+    createDocumentListItemElement: () => ({ classList: { add() {} } }),
+    renderDocumentGroup: () => {},
+    IntersectionObserverCtor: makeMockObserver(hostName),
+  });
+
+  batchRenderBacklinkDocumentGroups({
+    backlinkDocumentArray: [{ id: "doc-1", content: "Doc 1" }],
+    backlinkDataArray: [{ backlinkBlock: { id: "b-1", root_id: "doc-1" } }],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkULElement: hostA,
+    deps: makeDeps("hostA"),
+  });
+  batchRenderBacklinkDocumentGroups({
+    backlinkDocumentArray: [{ id: "doc-1", content: "Doc 1" }],
+    backlinkDataArray: [{ backlinkBlock: { id: "b-1", root_id: "doc-1" } }],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkULElement: hostB,
+    deps: makeDeps("hostB"),
+  });
+
+  clearBacklinkCardObserver(hostA);
+  assert.deepEqual(disconnectedHosts, ["hostA"]);
+
+  clearBacklinkCardObserver(hostB);
+  assert.deepEqual(disconnectedHosts, ["hostA", "hostB"]);
+});

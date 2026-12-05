@@ -37,8 +37,13 @@ const titleIconMenuHandlers = createDocumentTitleIconMenuHandlers({
     refreshBacklinkPanelToBottom,
     handleDestroyProtyle,
     destroyPanel,
-    i18n: EnvConfig.ins.i18n,
+    getI18n: () => EnvConfig.ins.i18n,
 });
+
+let loadedProtyleStaticHandler: ((e: any) => void) | null = null;
+let switchProtyleHandler: ((e: any) => void) | null = null;
+let destroyProtyleHandler: ((e: any) => void) | null = null;
+let clickEditorTitleIconHandler: ((e: any) => void) | null = null;
 
 
 export class DocumentService {
@@ -48,33 +53,53 @@ export class DocumentService {
     }
 
     public init() {
-        EnvConfig.ins.plugin.eventBus.on("loaded-protyle-static", (e: any) => {
-            handleSwitchProtyleOrLoadedProtyleStatic(e);
-        });
+        this.detachEventListeners();
 
-        EnvConfig.ins.plugin.eventBus.on("switch-protyle", (e: any) => {
+        loadedProtyleStaticHandler = (e: any) => {
             handleSwitchProtyleOrLoadedProtyleStatic(e);
-        });
-
-        EnvConfig.ins.plugin.eventBus.on("destroy-protyle", (e: any) => {
+        };
+        switchProtyleHandler = (e: any) => {
+            handleSwitchProtyleOrLoadedProtyleStatic(e);
+        };
+        destroyProtyleHandler = (e: any) => {
             handleDestroyProtyle(e);
-        });
-
-        EnvConfig.ins.plugin.eventBus.on("click-editortitleicon", (e: any) => {
+        };
+        clickEditorTitleIconHandler = (e: any) => {
             titleIconMenuHandlers.handleClickEditorTitleIcon(e);
-        });
-        // EnvConfig.ins.plugin.addCommand({
-        //     langKey: "showDocumentBottomBacklinkPanel",
-        //     langText: "始终显示底部反链面板",
-        //     hotkey: "⌥⇧⌘A",
-        //     editorCallback: (protyle: any) => {
-        //     },
-        // });
+        };
+
+        EnvConfig.ins.plugin.eventBus.on("loaded-protyle-static", loadedProtyleStaticHandler);
+        EnvConfig.ins.plugin.eventBus.on("switch-protyle", switchProtyleHandler);
+        EnvConfig.ins.plugin.eventBus.on("destroy-protyle", destroyProtyleHandler);
+        EnvConfig.ins.plugin.eventBus.on("click-editortitleicon", clickEditorTitleIconHandler);
 
         intervalSetNodePaddingBottom();
     }
 
+    private detachEventListeners() {
+        const eventBus = EnvConfig.ins.plugin?.eventBus;
+        if (eventBus?.off) {
+            if (loadedProtyleStaticHandler) {
+                eventBus.off("loaded-protyle-static", loadedProtyleStaticHandler);
+            }
+            if (switchProtyleHandler) {
+                eventBus.off("switch-protyle", switchProtyleHandler);
+            }
+            if (destroyProtyleHandler) {
+                eventBus.off("destroy-protyle", destroyProtyleHandler);
+            }
+            if (clickEditorTitleIconHandler) {
+                eventBus.off("click-editortitleicon", clickEditorTitleIconHandler);
+            }
+        }
+        loadedProtyleStaticHandler = null;
+        switchProtyleHandler = null;
+        destroyProtyleHandler = null;
+        clickEditorTitleIconHandler = null;
+    }
+
     public destroy() {
+        this.detachEventListeners();
         destroyAllPanel();
         destroyIntervalSetNodePaddingBottom();
     }
@@ -286,21 +311,33 @@ function destroyPanel(documentContentElement: HTMLElement) {
 }
 
 function destroyAllPanel() {
-
-    let allDocumentContentElementArray = document.querySelectorAll("div.layout__center div.layout-tab-container div.protyle-content.protyle-content--transition");
-
-    if (!allDocumentContentElementArray) {
-        return;
+    // 先清理所有仍挂载在任意容器（含主区、悬浮窗、搜索预览、闪卡）的底部面板 DOM
+    const allBottomAreas = document.querySelectorAll(".backlink-panel-document-bottom__area");
+    for (const bottomArea of allBottomAreas) {
+        const hostContent = bottomArea.parentElement as HTMLElement;
+        if (hostContent) {
+            destroyPanel(hostContent);
+        } else {
+            bottomArea.remove();
+        }
     }
-    for (const documentContentElement of allDocumentContentElementArray) {
-        destroyPanel(documentContentElement as HTMLElement);
 
+    // 兜底清理游离但仍在注册表中的 Svelte 实例与监听器
+    for (const [panelId, pageSvelte] of backlinkPanelPageSvelteMap.entries()) {
+        const detachScrollCleanup = backlinkPanelScrollCleanupMap.get(panelId);
+        destroyBacklinkPanelHost({
+            panelInstance: pageSvelte,
+            detachScrollCleanup,
+        });
     }
-
+    backlinkPanelPageSvelteMap.clear();
+    backlinkPanelScrollCleanupMap.clear();
+    documentProtyleElementMap.clear();
 }
 
 let intervalId;
 function intervalSetNodePaddingBottom() {
+    destroyIntervalSetNodePaddingBottom();
     // 以 50ms 轮询同步文档底部面板的 padding：思源编辑器的布局尺寸变化没有可靠的
     // 回调入口（ResizeObserver 对编辑器内部结构改动仍需实机验证），当前轮询开销可控
     intervalId = setInterval(() => {
@@ -310,11 +347,10 @@ function intervalSetNodePaddingBottom() {
         let paddingWidthSize = SettingService.ins.SettingConfig.documentBottomBacklinkPaddingWidth;
 
         let paddingBottomSize = "48px";
-        for (const key of documentProtyleElementMap.keys()) {
-            let protyleElement = documentProtyleElementMap.get(key);
-            // 挂载时序内 protyle 元素可能查询失败（存入 null），或面板销毁后元素已游离；
-            // 跳过避免每 50ms 抛 TypeError / 对游离节点做无效写入
+        for (const [key, protyleElement] of Array.from(documentProtyleElementMap.entries())) {
+            // 挂载时序内元素已游离时立即从 Map 剔除，避免泄漏与 50ms 定时器永久空转
             if (!protyleElement?.style || !protyleElement.isConnected) {
+                documentProtyleElementMap.delete(key);
                 continue;
             }
             if (parseFloat(protyleElement.style.paddingBottom) > 88 && protyleElement.style.paddingBottom !== paddingBottomSize) {
@@ -337,5 +373,6 @@ function intervalSetNodePaddingBottom() {
 function destroyIntervalSetNodePaddingBottom() {
     if (intervalId) {
         clearInterval(intervalId);
+        intervalId = null;
     }
 }

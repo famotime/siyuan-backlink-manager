@@ -10,6 +10,7 @@
     import BacklinkUndoSnackbar from "./backlink-undo-snackbar.svelte";
     import BacklinkCascadeConfirmDialog from "./backlink-cascade-confirm-dialog.svelte";
     import { timeCapsuleUndoManager } from "@/service/backlink/time-capsule-undo-manager";
+    import { EnvConfig } from "@/config/EnvConfig";
     import { showMessage } from "siyuan";
     import "./backlink-filter-panel-page.css";
 
@@ -43,6 +44,7 @@
 
     let snackbarVisible: boolean = false;
     let snackbarMessage: string = "";
+    let snackbarTriggerCount: number = 0;
     let cascadeDialogVisible: boolean = false;
     let cascadeHeadingTitle: string = "";
     let cascadeChildrenCount: number = 0;
@@ -183,6 +185,7 @@
         },
         onShowSnackbar(message: string) {
             snackbarMessage = message;
+            snackbarTriggerCount += 1;
             snackbarVisible = true;
         },
         onShowCascadeDialog(payload: any) {
@@ -241,7 +244,7 @@
         <p style="padding: 10px 20px;">没有获取到当前文档信息，请切换文档重试</p>
     {/if}
     {#if displayHintPanelBaseDataCacheUsage}
-        <p style="padding: 10px 20px;">此次面板使用了缓存数据</p>
+        <p style="padding: 10px 20px;">{EnvConfig.ins.i18n?.cacheUsedHint || "此次面板使用了缓存数据"}</p>
     {/if}
 
     <BacklinkResultsPanel
@@ -270,13 +273,14 @@
 <BacklinkUndoSnackbar
     bind:visible={snackbarVisible}
     message={snackbarMessage}
+    triggerCount={snackbarTriggerCount}
     on:undo={async () => {
         const res = await timeCapsuleUndoManager.undoLatest();
         if (res.success) {
-            showMessage("已撤销素材吸收，原块已恢复");
+            showMessage(EnvConfig.ins.i18n?.undoIngestSuccessTip || "已撤销内容移动，原块已恢复");
             controller.refreshBacklinkPanelToCurrentMainDocument();
         } else if (res.isDirty) {
-            showMessage("目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
+            showMessage(EnvConfig.ins.i18n?.undoIngestDirtyBlockedTip || "目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
         } else {
             showMessage(res.errorMessage || "撤销失败");
         }

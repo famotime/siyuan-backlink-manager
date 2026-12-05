@@ -14,11 +14,17 @@ import { DockService } from "./service/plugin/DockServices";
 import { TopBarService } from "./service/plugin/TopBarService";
 import { TabService } from "./service/plugin/TabService";
 import { registerUndoCacheInvalidator } from "./service/backlink/time-capsule-undo-manager";
-import { setLastActiveCursor, trackSelectionToActiveCursor } from "./components/panel/backlink-cursor-tracker";
+import {
+    clearLastActiveCardCursor,
+    clearLastActiveCursor,
+    setLastActiveCursor,
+    trackSelectionToActiveCursor,
+} from "./components/panel/backlink-cursor-tracker";
 import { logError } from "./utils/logger";
 
 
 export default class PluginSample extends Plugin {
+    private selectionChangeHandler: (() => void) | null = null;
 
 
     async onload() {
@@ -86,9 +92,10 @@ export default class PluginSample extends Plugin {
 
         // 全局监听主编辑区光标变动，高频捕获正文活动块
         if (typeof document !== "undefined") {
-            document.addEventListener("selectionchange", () => {
+            this.selectionChangeHandler = () => {
                 trackSelectionToActiveCursor(window);
-            });
+            };
+            document.addEventListener("selectionchange", this.selectionChangeHandler);
         }
     }
 
@@ -100,7 +107,15 @@ export default class PluginSample extends Plugin {
     }
 
     async onunload() {
+        if (typeof document !== "undefined" && this.selectionChangeHandler) {
+            document.removeEventListener("selectionchange", this.selectionChangeHandler);
+            this.selectionChangeHandler = null;
+        }
         DocumentService.ins.destroy();
+        TabService.ins.destroy();
+        CacheManager.ins.clearPendingInvalidations();
+        clearLastActiveCursor();
+        clearLastActiveCardCursor();
     }
 
     async uninstall() {

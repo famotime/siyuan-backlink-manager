@@ -59,6 +59,17 @@ export async function getBlocksIndexes(ids: BlockId[]): Promise<Object> {
     return request(url, data);
 }
 
+/**
+ * 获取整篇文档的真实前序遍历块 ID 列表（思源内核 /api/block/getDocBlocksOrders）
+ */
+export async function getDocBlocksOrders(id: BlockId): Promise<string[]> {
+    if (!id) {
+        return [];
+    }
+    const res = await request('/api/block/getDocBlocksOrders', { id });
+    return Array.isArray(res) ? res : [];
+}
+
 export async function getBlockIsFolded(id: string): Promise<boolean> {
 
     let response = await checkBlockFold(id);

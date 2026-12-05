@@ -57,6 +57,33 @@ export default class PluginSample extends Plugin {
             }
         })
 
+        // 监听内核事务与文档删除事件，精准使受影响文档的块序/源窗口缓存失效，避免读到过期数据
+        this.eventBus.on('ws-main', (e: any) => {
+            const payload = e?.detail;
+            if (!payload) {
+                return;
+            }
+            if (payload.cmd === 'transactions') {
+                const rootIDs = payload.context?.rootIDs;
+                if (Array.isArray(rootIDs)) {
+                    for (const id of rootIDs) {
+                        if (id) {
+                            CacheManager.ins.invalidateDocumentStructureCaches(id);
+                        }
+                    }
+                }
+            } else if (payload.cmd === 'removeDoc') {
+                const ids = payload.data?.ids;
+                if (Array.isArray(ids)) {
+                    for (const id of ids) {
+                        if (id) {
+                            CacheManager.ins.deleteBacklinkPanelAllCache(id);
+                        }
+                    }
+                }
+            }
+        });
+
         // 全局监听主编辑区光标变动，高频捕获正文活动块
         if (typeof document !== "undefined") {
             document.addEventListener("selectionchange", () => {

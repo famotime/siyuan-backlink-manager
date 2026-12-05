@@ -15,6 +15,8 @@ export class CacheManager {
 
     private backlinkPanelBaseDataCache: CacheUtil = new CacheUtil();
     private backlinkDocApiDataCache: CacheUtil = new CacheUtil();
+    private docBlocksOrdersCache: CacheUtil = new CacheUtil();
+    private orderedSourceWindowBlocksCache: CacheUtil = new CacheUtil();
     private backlinkFilterPanelLastCriteriaCache: CacheUtil = new CacheUtil();
     // 独立页签销毁记录缓存：服务于 issue #23 的「新窗口打开页签恢复」休眠方案（读取端在 TabService 中暂时注释）
     private backlinkDestroyTabDocIdCache: CacheUtil = new CacheUtil();
@@ -48,9 +50,44 @@ export class CacheManager {
         this.backlinkDocApiDataCache.clearByPrefix(defId);
     }
 
+    public setDocBlocksOrders(rootId: string, orders: string[], ttlSeconds: number) {
+        if (!rootId || ttlSeconds <= 0) {
+            return;
+        }
+        this.docBlocksOrdersCache.set(rootId, orders, ttlSeconds * 1000);
+    }
+    public getDocBlocksOrders(rootId: string): string[] | null {
+        if (!rootId) {
+            return null;
+        }
+        return this.docBlocksOrdersCache.get(rootId);
+    }
+
+    public setOrderedSourceWindowBlocks(rootId: string, blocks: any[], ttlSeconds: number) {
+        if (!rootId || ttlSeconds <= 0) {
+            return;
+        }
+        this.orderedSourceWindowBlocksCache.set(rootId, blocks, ttlSeconds * 1000);
+    }
+    public getOrderedSourceWindowBlocks(rootId: string): any[] | null {
+        if (!rootId) {
+            return null;
+        }
+        return this.orderedSourceWindowBlocksCache.get(rootId);
+    }
+
+    public invalidateDocumentStructureCaches(rootId: string) {
+        if (!rootId) {
+            return;
+        }
+        this.docBlocksOrdersCache.delete(rootId);
+        this.orderedSourceWindowBlocksCache.delete(rootId);
+    }
+
     public deleteBacklinkPanelAllCache(rootId: string) {
         this.deleteBacklinkPanelBaseData(rootId);
         this.deleteBacklinkDocApiData(rootId);
+        this.invalidateDocumentStructureCaches(rootId);
     }
 
     private debounceInvalidateTimers: Map<string, any> = new Map();

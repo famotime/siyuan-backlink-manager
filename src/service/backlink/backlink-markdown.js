@@ -20,7 +20,7 @@ export function splitKeywordStringToArray(keywordStr) {
 
 export function getRefBlockId(markdown) {
   const matches = [];
-  if (!markdown) {
+  if (!markdown || !markdown.includes("((")) {
     return matches;
   }
 
@@ -34,8 +34,12 @@ export function getRefBlockId(markdown) {
 }
 
 export function getMarkdownAnchorTextArray(markdown) {
-  const regex = /\(\(\d{14}-\w{7}\s['"]([^'"]+)['"]\)\)/g;
   const result = [];
+  if (!markdown || !markdown.includes("((")) {
+    return result;
+  }
+
+  const regex = /\(\(\d{14}-\w{7}\s['"]([^'"]+)['"]\)\)/g;
   let match;
 
   while ((match = regex.exec(markdown)) !== null) {
@@ -48,6 +52,9 @@ export function getMarkdownAnchorTextArray(markdown) {
 }
 
 export function removeMarkdownRefBlockStyle(input = "") {
+  if (!input || !input.includes("((")) {
+    return input;
+  }
   const regex = /\(\(\d{14}-\w{7}\s['"]([^'"]+)['"]\)\)/g;
   return input.replace(regex, (_, anchorText) => anchorText);
 }
@@ -80,6 +87,9 @@ export function parseSearchSyntax(query = "") {
 }
 
 export function updateDynamicAnchorMap(map, markdown = "") {
+  if (!markdown || !markdown.includes("((")) {
+    return;
+  }
   const regex = /\(\((\d{14}-\w{7})\s'([^']+)'\)\)/g;
   let match;
   while ((match = regex.exec(markdown)) !== null) {
@@ -96,6 +106,9 @@ export function updateDynamicAnchorMap(map, markdown = "") {
 }
 
 export function updateStaticAnchorMap(map, markdown = "") {
+  if (!markdown || !markdown.includes("((")) {
+    return;
+  }
   const regex = /\(\((\d{14}-\w{7})\s"([^"]+)"\)\)/g;
   let match;
   while ((match = regex.exec(markdown)) !== null) {

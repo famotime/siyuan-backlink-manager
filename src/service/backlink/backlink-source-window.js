@@ -8,6 +8,9 @@ import {
 import {
   buildBacklinkSourceWindow,
 } from "./backlink-source-window-planner.js";
+import {
+  buildDocumentBlockContext,
+} from "./backlink-source-window-ordering.js";
 
 export {
   generateBacklinkSourceWindowBlockArraySql,
@@ -147,12 +150,14 @@ export function getBacklinkSourceWindowCandidateBlockIds({
  * @param {Array<Object>} [options.backlinkDataArray] 反链数据数组
  * @param {Array<Object>} [options.backlinkBlockNodeArray] 反链块节点数组
  * @param {Map<string, Array<Object>>} [options.orderedBlocksByRootId] 按文档真实顺序组织的文档块（rootId -> 块数组）
+ * @param {Map<string, any>|null} [options.documentContextByRootId] 可选预构建的文档块上下文映射
  * @returns {Array<Object>} 原样返回 backlinkDataArray（已就地挂载 sourceWindows/sourceWindow/sourceDocumentOrder）
  */
 export function attachBacklinkSourceWindows({
   backlinkDataArray = [],
   backlinkBlockNodeArray = [],
   orderedBlocksByRootId = new Map(),
+  documentContextByRootId = null,
   } = {}) {
   if (!Array.isArray(backlinkDataArray)) {
     return backlinkDataArray;
@@ -165,6 +170,10 @@ export function attachBacklinkSourceWindows({
     }
   }
 
+  // 同篇来源文档的多个反链块共用同一份文档块索引上下文，避免重复扫描整篇文档
+  const sharedContextByRootId =
+    documentContextByRootId instanceof Map ? documentContextByRootId : new Map();
+
   for (const backlinkData of backlinkDataArray) {
     const backlinkBlockId = backlinkData?.backlinkBlock?.id;
     if (!backlinkBlockId) {
@@ -172,11 +181,16 @@ export function attachBacklinkSourceWindows({
     }
 
     const backlinkBlockNode = backlinkBlockNodeMap.get(backlinkBlockId);
-    const orderedDocumentBlocks = orderedBlocksByRootId.get(
-      backlinkData?.backlinkBlock?.root_id,
-    );
+    const sourceRootId = backlinkData?.backlinkBlock?.root_id;
+    const orderedDocumentBlocks = orderedBlocksByRootId.get(sourceRootId);
     if (!backlinkBlockNode || !Array.isArray(orderedDocumentBlocks)) {
       continue;
+    }
+
+    let documentContext = sharedContextByRootId.get(sourceRootId);
+    if (!documentContext) {
+      documentContext = buildDocumentBlockContext(orderedDocumentBlocks);
+      sharedContextByRootId.set(sourceRootId, documentContext);
     }
 
     backlinkBlockNode.sourceWindows = {
@@ -184,16 +198,19 @@ export function attachBacklinkSourceWindows({
         backlinkBlockNode,
         orderedDocumentBlocks,
         contextVisibilityLevel: "core",
+        documentContext,
       }),
       nearby: buildBacklinkSourceWindow({
         backlinkBlockNode,
         orderedDocumentBlocks,
         contextVisibilityLevel: "nearby",
+        documentContext,
       }),
       extended: buildBacklinkSourceWindow({
         backlinkBlockNode,
         orderedDocumentBlocks,
         contextVisibilityLevel: "extended",
+        documentContext,
       }),
     };
     backlinkBlockNode.sourceWindow = backlinkBlockNode.sourceWindows.extended;

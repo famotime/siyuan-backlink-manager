@@ -2698,3 +2698,68 @@ test("generateBacklinkSourceWindowBlockArraySql projects minimal necessary colum
   assert.match(sql, /^SELECT id, root_id, parent_id, type, subtype, content, sort FROM blocks WHERE root_id IN \('doc-1', 'doc-2'\) AND type != 'd' LIMIT 999999999;$/);
   assert.doesNotMatch(sql, /SELECT \*/);
 });
+
+test("loadOrderedBacklinkSourceWindowBlocks resolves order via getDocBlocksOrders and reuses cache without fallback RPC storms", async () => {
+  let sqlCalls = 0;
+  let docOrderCalls = 0;
+  let indexCalls = 0;
+  let kramdownCalls = 0;
+  let childCalls = 0;
+  const cache = new Map();
+
+  const deps = {
+    queryDocumentBlocksByRootIds: async () => {
+      sqlCalls += 1;
+      return [
+        { id: "b3", root_id: "doc-1", parent_id: "doc-1", type: "p", sort: 10 },
+        { id: "b1", root_id: "doc-1", parent_id: "doc-1", type: "h", subtype: "h1", content: "H1", sort: 5 },
+        { id: "b2", root_id: "doc-1", parent_id: "doc-1", type: "p", sort: 10 },
+      ];
+    },
+    getDocBlocksOrders: async () => {
+      docOrderCalls += 1;
+      return ["b1", "b2", "b3"];
+    },
+    getCachedOrderedBlocksByRootId: (rootId) => cache.get(rootId) || null,
+    onOrderedBlocksBuilt: (rootId, blocks) => cache.set(rootId, blocks),
+    getBlockIndexMap: async () => {
+      indexCalls += 1;
+      return new Map();
+    },
+    getBlockKramdown: async () => {
+      kramdownCalls += 1;
+      return { kramdown: "" };
+    },
+    getChildBlocks: async () => {
+      childCalls += 1;
+      return [];
+    },
+  };
+
+  const firstResult = await loadOrderedBacklinkSourceWindowBlocks({
+    backlinkDataArray: [{ backlinkBlock: { id: "b2", root_id: "doc-1" } }],
+    deps,
+  });
+
+  assert.deepEqual(
+    firstResult.get("doc-1").map((b) => b.id),
+    ["b1", "b2", "b3"],
+  );
+  assert.equal(sqlCalls, 1);
+  assert.equal(docOrderCalls, 1);
+  assert.equal(indexCalls, 0);
+  assert.equal(kramdownCalls, 0);
+  assert.equal(childCalls, 0);
+
+  // 第二次调用直接命中文档级缓存，零 SQL 与零 RPC
+  const secondResult = await loadOrderedBacklinkSourceWindowBlocks({
+    backlinkDataArray: [{ backlinkBlock: { id: "b2", root_id: "doc-1" } }],
+    deps,
+  });
+  assert.deepEqual(
+    secondResult.get("doc-1").map((b) => b.id),
+    ["b1", "b2", "b3"],
+  );
+  assert.equal(sqlCalls, 1);
+  assert.equal(docOrderCalls, 1);
+});

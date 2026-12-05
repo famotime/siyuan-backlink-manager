@@ -456,6 +456,7 @@ export function buildBacklinkSourceWindow({
   backlinkBlockNode = null,
   orderedDocumentBlocks = [],
   contextVisibilityLevel = "core",
+  documentContext = null,
 } = {}) {
   if (
     !backlinkBlockNode?.block?.id ||
@@ -465,7 +466,7 @@ export function buildBacklinkSourceWindow({
     return null;
   }
 
-  const context = buildDocumentBlockContext(orderedDocumentBlocks);
+  const context = documentContext || buildDocumentBlockContext(orderedDocumentBlocks);
   if (contextVisibilityLevel === "core") {
     return buildCoreBacklinkSourceWindow(backlinkBlockNode, context);
   }

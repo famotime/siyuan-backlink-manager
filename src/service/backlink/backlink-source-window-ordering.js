@@ -74,6 +74,34 @@ function compareBlocksBySiblingOrder(
   return compareBlocksByDocumentOrder(blockA, blockB, indexMap);
 }
 
+const DEFAULT_RPC_CONCURRENCY = 10;
+
+export async function mapWithConcurrency(
+  items = [],
+  limit = DEFAULT_RPC_CONCURRENCY,
+  worker,
+) {
+  if (!Array.isArray(items) || items.length === 0 || typeof worker !== "function") {
+    return [];
+  }
+  const safeLimit = Math.max(1, Math.min(limit || DEFAULT_RPC_CONCURRENCY, items.length));
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await worker(items[currentIndex], currentIndex);
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: safeLimit }, () => runWorker()),
+  );
+  return results;
+}
+
 /**
  * 并发查询各父块的子块顺序，构建 parentId -> (childId -> index) 映射。
  * 兄弟块加载器与来源窗口排序共用此唯一实现。
@@ -82,7 +110,7 @@ function compareBlocksBySiblingOrder(
  * @returns {Promise<Map<string, Map<string, number>>>}
  */
 export async function getSiblingOrderMapByParentId(parentIdArray = [], deps = {}) {
-  const { getChildBlocks } = deps;
+  const { getChildBlocks, concurrency = DEFAULT_RPC_CONCURRENCY } = deps;
   if (
     typeof getChildBlocks !== "function" ||
     !Array.isArray(parentIdArray) ||
@@ -92,24 +120,23 @@ export async function getSiblingOrderMapByParentId(parentIdArray = [], deps = {}
   }
 
   const siblingOrderMapByParentId = new Map();
-  await Promise.all(
-    parentIdArray.filter(Boolean).map(async (parentId) => {
-      const childBlocks = await getChildBlocks(parentId);
-      if (!Array.isArray(childBlocks) || childBlocks.length <= 0) {
-        return;
-      }
+  const validParentIds = parentIdArray.filter(Boolean);
+  await mapWithConcurrency(validParentIds, concurrency, async (parentId) => {
+    const childBlocks = await getChildBlocks(parentId);
+    if (!Array.isArray(childBlocks) || childBlocks.length <= 0) {
+      return;
+    }
 
-      const siblingOrderMap = new Map();
-      childBlocks.forEach((childBlock, index) => {
-        if (childBlock?.id) {
-          siblingOrderMap.set(childBlock.id, index);
-        }
-      });
-      if (siblingOrderMap.size > 0) {
-        siblingOrderMapByParentId.set(parentId, siblingOrderMap);
+    const siblingOrderMap = new Map();
+    childBlocks.forEach((childBlock, index) => {
+      if (childBlock?.id) {
+        siblingOrderMap.set(childBlock.id, index);
       }
-    }),
-  );
+    });
+    if (siblingOrderMap.size > 0) {
+      siblingOrderMapByParentId.set(parentId, siblingOrderMap);
+    }
+  });
 
   return siblingOrderMapByParentId;
 }
@@ -162,24 +189,89 @@ function extractBlockOrderMapFromKramdown(kramdown = "") {
 }
 
 export async function getKramdownOrderMapByRootId(rootIdArray = [], deps = {}) {
-  const { getBlockKramdown } = deps;
+  const { getBlockKramdown, concurrency = DEFAULT_RPC_CONCURRENCY } = deps;
   if (typeof getBlockKramdown !== "function" || !Array.isArray(rootIdArray)) {
     return new Map();
   }
 
   const kramdownOrderMapByRootId = new Map();
-  await Promise.all(
-    rootIdArray.filter(Boolean).map(async (rootId) => {
-      const result = await getBlockKramdown(rootId);
-      const kramdown = result?.kramdown || "";
-      const blockOrderMap = extractBlockOrderMapFromKramdown(kramdown);
-      if (blockOrderMap.size > 0) {
-        kramdownOrderMapByRootId.set(rootId, blockOrderMap);
-      }
-    }),
-  );
+  const validRootIds = rootIdArray.filter(Boolean);
+  await mapWithConcurrency(validRootIds, concurrency, async (rootId) => {
+    const result = await getBlockKramdown(rootId);
+    const kramdown = result?.kramdown || "";
+    const blockOrderMap = extractBlockOrderMapFromKramdown(kramdown);
+    if (blockOrderMap.size > 0) {
+      kramdownOrderMapByRootId.set(rootId, blockOrderMap);
+    }
+  });
 
   return kramdownOrderMapByRootId;
+}
+
+/**
+ * 通过 /api/block/getDocBlocksOrders 批量并发获取各文档的完整块序映射（rootId -> (blockId -> order)）。
+ * 单次请求即可返回整篇文档的全部块顺序，避免 getBlocksIndexes 仅支持单文档及海量 getChildBlocks 退化。
+ */
+export async function getDocOrderMapByRootId(rootIdArray = [], deps = {}) {
+  const {
+    getDocBlocksOrders,
+    getCachedDocBlocksOrders = null,
+    onDocBlocksOrdersLoaded = null,
+    concurrency = DEFAULT_RPC_CONCURRENCY,
+  } = deps;
+  if (!Array.isArray(rootIdArray) || rootIdArray.length <= 0) {
+    return new Map();
+  }
+
+  const docOrderMapByRootId = new Map();
+  const pendingRootIds = [];
+
+  for (const rootId of rootIdArray) {
+    if (!rootId) {
+      continue;
+    }
+    const cachedOrders = typeof getCachedDocBlocksOrders === "function"
+      ? getCachedDocBlocksOrders(rootId)
+      : null;
+    if (Array.isArray(cachedOrders) && cachedOrders.length > 0) {
+      const orderMap = new Map();
+      cachedOrders.forEach((id, idx) => {
+        if (id && !orderMap.has(id)) {
+          orderMap.set(id, idx);
+        }
+      });
+      if (orderMap.size > 0) {
+        docOrderMapByRootId.set(rootId, orderMap);
+        continue;
+      }
+    }
+    pendingRootIds.push(rootId);
+  }
+
+  if (typeof getDocBlocksOrders === "function" && pendingRootIds.length > 0) {
+    await mapWithConcurrency(pendingRootIds, concurrency, async (rootId) => {
+      try {
+        const orders = await getDocBlocksOrders(rootId);
+        if (!Array.isArray(orders) || orders.length <= 0) {
+          return;
+        }
+        onDocBlocksOrdersLoaded?.(rootId, orders);
+        const orderMap = new Map();
+        orders.forEach((id, idx) => {
+          if (id && !orderMap.has(id)) {
+            orderMap.set(id, idx);
+          }
+        });
+        if (orderMap.size > 0) {
+          docOrderMapByRootId.set(rootId, orderMap);
+        }
+      } catch {
+        // 单个文档块序获取失败时留给下游回退逻辑处理
+      }
+    });
+  }
+
+  return docOrderMapByRootId;
 }
 
 export function buildTreeOrderedBlocks(
@@ -320,4 +412,97 @@ export function getBlockDocumentOrder(blockId = "", context) {
 
   const fallbackOrder = context?.indexById?.get(blockId);
   return Number.isFinite(fallbackOrder) ? fallbackOrder : undefined;
+}
+
+function getHeadingLevelValue(block = {}) {
+  if (block?.type !== "h") {
+    return 16;
+  }
+  const match = String(block?.subtype ?? "").match(/^h([1-6])$/i);
+  return match ? Number(match[1]) : 6;
+}
+
+/**
+ * 基于已按文档真实顺序排列的文档块列表，在本地纯内存重建反链块的标题层级面包屑（blockPaths）。
+ * 逻辑与思源内核 model/blockinfo.go buildBlockBreadcrumb 对齐，避免为获取面包屑而全量调用 getBacklinkDoc。
+ */
+export function buildBacklinkHeadingBlockPaths(
+  blockId = "",
+  orderedDocumentBlocks = [],
+  context = null,
+) {
+  if (!blockId || !Array.isArray(orderedDocumentBlocks) || orderedDocumentBlocks.length <= 0) {
+    return [];
+  }
+
+  const resolvedContext = context || buildDocumentBlockContext(orderedDocumentBlocks);
+  const { blockById, childBlockIdsByParentId } = resolvedContext;
+  const targetBlock = blockById?.get(blockId);
+  if (!targetBlock) {
+    return [];
+  }
+
+  const paths = [];
+  const seenHeadingIds = new Set();
+  let headingLevel = 16;
+  let current = targetBlock;
+  const visitedParentIds = new Set();
+
+  while (current && !visitedParentIds.has(current.id)) {
+    visitedParentIds.add(current.id);
+    if (current.type === "h") {
+      const currentLevel = getHeadingLevelValue(current);
+      if (current !== targetBlock && headingLevel > currentLevel && !seenHeadingIds.has(current.id)) {
+        seenHeadingIds.add(current.id);
+        paths.unshift({
+          id: current.id,
+          name: current.content || "",
+          type: "h",
+          subType: current.subtype || `h${currentLevel}`,
+        });
+      }
+      headingLevel = currentLevel;
+    } else if (
+      current.type === "l" ||
+      current.type === "i" ||
+      current.type === "b" ||
+      current.type === "s" ||
+      current.type === "c" ||
+      current.type === "t"
+    ) {
+      // 容器块内标题构成独立子大纲，跨越容器边界前重置层级约束
+      headingLevel = 16;
+    }
+
+    const parentId = current.parent_id || "";
+    const parentBlock = blockById.get(parentId);
+    const parentIsListItem = parentBlock?.type === "i";
+    const siblingIds = childBlockIdsByParentId?.get(parentId) || [];
+    const currentIndexInParent = siblingIds.indexOf(current.id);
+
+    for (let i = currentIndexInParent - 1; i >= 0; i -= 1) {
+      const sibling = blockById.get(siblingIds[i]);
+      if (!sibling || sibling.type !== "h" || parentIsListItem) {
+        continue;
+      }
+      const siblingHeadingLevel = getHeadingLevelValue(sibling);
+      if (headingLevel > siblingHeadingLevel && !seenHeadingIds.has(sibling.id)) {
+        seenHeadingIds.add(sibling.id);
+        paths.unshift({
+          id: sibling.id,
+          name: sibling.content || "",
+          type: "h",
+          subType: sibling.subtype || `h${siblingHeadingLevel}`,
+        });
+        headingLevel = siblingHeadingLevel;
+      }
+    }
+
+    if (!parentBlock) {
+      break;
+    }
+    current = parentBlock;
+  }
+
+  return paths;
 }

@@ -85,11 +85,25 @@ export function findScrollContainer(element) {
   if (!element || typeof element.closest !== "function") {
     return null;
   }
-  const known = element.closest(
-    ".sy__backlink, .backlinkList, .backlink-panel__area, .backlink-panel-document-bottom__area, .protyle-content",
+  // 优先识别真正承担滚动职责的容器；Dock 模式下 .sy__backlink 是 overflow: visible，
+  // 真正滚动容器是外层的 .backlinkList
+  const primaryScrollContainer = element.closest(
+    ".backlinkList, .backlink-panel-document-bottom__area, .protyle-content",
   );
-  if (known) {
-    return known;
+  if (primaryScrollContainer) {
+    return primaryScrollContainer;
+  }
+  const backlinkContainer = element.closest(".sy__backlink");
+  if (backlinkContainer) {
+    const style = globalThis.getComputedStyle?.(backlinkContainer);
+    if (
+      !style ||
+      style.overflowY === "auto" ||
+      style.overflowY === "scroll" ||
+      style.overflowY === "overlay"
+    ) {
+      return backlinkContainer;
+    }
   }
   let parent = element.parentElement;
   while (parent && parent !== globalThis.document?.body) {
@@ -99,7 +113,7 @@ export function findScrollContainer(element) {
     }
     parent = parent.parentElement;
   }
-  return null;
+  return backlinkContainer || null;
 }
 
 export function isElementInViewport(element, container = null, buffer = 200) {
@@ -188,6 +202,10 @@ export function batchRenderBacklinkDocumentGroups({
 
   if (canUseObserver) {
     try {
+      const observerRoot =
+        findScrollContainer(backlinkULElement) ||
+        backlinkULElement?.closest?.(".sy__backlink") ||
+        null;
       currentCardObserver = new IntersectionObserverCtor((entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
@@ -202,7 +220,7 @@ export function batchRenderBacklinkDocumentGroups({
           }
         }
       }, {
-        root: backlinkULElement?.closest?.(".sy__backlink") || null,
+        root: observerRoot,
         rootMargin: "200px 0px",
       });
     } catch {
@@ -250,6 +268,10 @@ export function batchRenderBacklinkDocumentGroups({
     }
 
     if (currentCardObserver && typeof currentCardObserver.observe === "function") {
+      // 未进入视口的未挂载卡片给预估高度占位，避免几十张空卡片同时挤入视口并发创建 Protyle
+      if (editorElement.style) {
+        editorElement.style.minHeight = "96px";
+      }
       observeBacklinkCardLazyRender(cardElement, () => {
         renderDocumentGroup(documentGroup, documentLiElement, editorElement);
       });
@@ -384,16 +406,33 @@ export function renderBacklinkDocumentGroup({
   const activeBacklink = documentGroup.activeBacklink;
   const showFullDocument = renderState.showFullDocument;
   const contextVisibilityLevel = renderState.contextVisibilityLevel;
-  const editor = new ProtyleCtor(
+  const baseRenderOptions = buildBacklinkDocumentRenderOptions({
+    documentId: documentGroup.documentId,
+    activeBacklink,
+    contextVisibilityLevel,
+    showFullDocument,
+  }) || {};
+  const originalAfter = baseRenderOptions.after;
+  let editor = null;
+  const renderOptions = {
+    ...baseRenderOptions,
+    after: (protyleInstance) => {
+      if (typeof originalAfter === "function") {
+        originalAfter(protyleInstance);
+      }
+      const targetEditor = editor || protyleInstance;
+      if (typeof targetEditor?.__backlinkAfterRender === "function") {
+        targetEditor.__backlinkAfterRender();
+      }
+    },
+  };
+  // 不可传入 { websocket: false }：思源 Protyle 构造器在 websocket === false 时
+  // 会跳过 getDoc/renderBacklink 与 removeLoading，导致编辑器永久停留转圈遮罩。
+  // 销毁阶段已通过 safeDestroyProtyle 安全清理 CONNECTING/OPEN 的 WebSocket。
+  editor = new ProtyleCtor(
     app,
     editorElement,
-    buildBacklinkDocumentRenderOptions({
-      documentId: documentGroup.documentId,
-      activeBacklink,
-      contextVisibilityLevel,
-      showFullDocument,
-    }),
-    { websocket: false },
+    renderOptions,
   );
 
   editor.protyle.notebookId = activeBacklink.backlinkBlock.box;
@@ -581,7 +620,7 @@ export function applyCreatedBacklinkProtyleState({
     splitKeywordStringToArray(queryParams.backlinkKeywordStr),
   );
   highlightElementTextByCss(documentLiElement, keywordArray);
-  delayedTwiceRefresh(() => {
+  const applyPostRenderPass = () => {
     // 编辑器可能在延迟窗口内被销毁/重渲染（DOM 已 detach），
     // 此时跳过重放，避免对游离节点做过滤与高亮
     if (protyleContentElement.isConnected === false) {
@@ -591,7 +630,12 @@ export function applyCreatedBacklinkProtyleState({
       applySourceWindowFiltering();
     }
     highlightElementTextByCss(protyleContentElement, keywordArray);
-  }, 100);
+  };
+  if (protyle && typeof protyle === "object") {
+    // 在 Protyle getDoc -> onGet -> removeLoading 完成的 after 钩子中立即精准应用窗口过滤与高亮
+    protyle.__backlinkAfterRender = applyPostRenderPass;
+  }
+  delayedTwiceRefresh(applyPostRenderPass, 100);
   protyleContentElement.addEventListener("touchend", (event) => {
     event.stopPropagation();
   });

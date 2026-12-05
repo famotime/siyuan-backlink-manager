@@ -16,20 +16,41 @@ export function createBacklinkPanelDataCoordinator({
       (typeof generation === "number" ? generation : null) ??
       (dataGeneration ? dataGeneration.next() : 0);
 
-    state.backlinkFilterPanelRenderData = await getBacklinkPanelRenderData(
-      state.backlinkFilterPanelBaseData,
-      state.queryParams,
-    );
-    if (dataGeneration && !dataGeneration.isCurrent(generationToken)) {
-      // 过期流程：新初始化已启动，放弃写入陈旧渲染数据并跳过预览重建
-      return;
-    }
-    if (!state.backlinkFilterPanelRenderData || state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
-      return;
-    }
+    try {
+      const nextRenderData = await getBacklinkPanelRenderData(
+        state.backlinkFilterPanelBaseData,
+        state.queryParams,
+      );
+      if (dataGeneration && !dataGeneration.isCurrent(generationToken)) {
+        // 过期流程：新初始化已启动，放弃写入陈旧渲染数据并跳过预览重建
+        return;
+      }
+      state.backlinkFilterPanelRenderData = nextRenderData;
+      if (!state.backlinkFilterPanelRenderData || state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
+        return;
+      }
 
-    refreshBacklinkPreview();
-    onRenderDataUpdated();
+      refreshBacklinkPreview();
+      onRenderDataUpdated();
+    } catch (error) {
+      if (dataGeneration && !dataGeneration.isCurrent(generationToken)) {
+        return;
+      }
+      console?.error?.("[backlink-manager] updateRenderData failed:", error);
+      if (!state.backlinkFilterPanelRenderData || state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
+        state.backlinkFilterPanelRenderData = {
+          rootId: state.rootId,
+          backlinkDataArray: [],
+          backlinkDocumentCount: 0,
+          backlinkBlockNodeArray: [],
+          backlinkDocumentArray: [],
+          pageNum: 0,
+          pageSize: 0,
+          totalPage: 0,
+          usedCache: false,
+        };
+      }
+    }
   }
 
   return {

@@ -9,22 +9,24 @@ function getSourceWindowWindowBlockIds(sourceWindow = null) {
   return getBacklinkSourceWindowBodyRange(sourceWindow)?.windowBlockIds || [];
 }
 
+function buildBlockElementMap(blockElementArray = []) {
+  const blockElementMap = new Map();
+  for (const blockElement of blockElementArray) {
+    const blockId = blockElement?.getAttribute?.("data-node-id");
+    if (blockId) {
+      blockElementMap.set(blockId, blockElement);
+    }
+  }
+  return blockElementMap;
+}
+
 function collectVisibleBlockIdsWithAncestors(
   visibleBlockIdSet,
-  blockElementArray = [],
+  blockElementMap,
   protyleWysiwygElement,
 ) {
   if (!protyleWysiwygElement || !(visibleBlockIdSet instanceof Set)) {
     return visibleBlockIdSet;
-  }
-
-  const blockElementMap = new Map();
-  for (const blockElement of blockElementArray) {
-    const blockId = blockElement?.getAttribute?.("data-node-id");
-    if (!blockId) {
-      continue;
-    }
-    blockElementMap.set(blockId, blockElement);
   }
 
   const expandedVisibleBlockIdSet = new Set(visibleBlockIdSet);
@@ -44,7 +46,7 @@ function collectVisibleBlockIdsWithAncestors(
 
 function collectVisibleBlockIdsFromExpandedListShells(
   sourceWindow = null,
-  blockElementArray = [],
+  blockElementMap,
 ) {
   const visibleBlockIds = getBacklinkSourceWindowOrderedVisibleBlockIds(sourceWindow);
   const windowBlockIdSet = new Set(
@@ -52,15 +54,6 @@ function collectVisibleBlockIdsFromExpandedListShells(
   );
   if (visibleBlockIds.length <= 0 || windowBlockIdSet.size <= 0) {
     return new Set();
-  }
-
-  const blockElementMap = new Map();
-  for (const blockElement of blockElementArray) {
-    const blockId = blockElement?.getAttribute?.("data-node-id");
-    if (!blockId) {
-      continue;
-    }
-    blockElementMap.set(blockId, blockElement);
   }
 
   const expandedVisibleBlockIdSet = new Set();
@@ -94,28 +87,21 @@ function collectVisibleBlockIdsFromExpandedListShells(
 
 function unfoldVisibleListItemAncestors(
   visibleBlockIdSet,
-  blockElementArray = [],
+  blockElementMap,
   protyleWysiwygElement,
 ) {
   if (!protyleWysiwygElement || !(visibleBlockIdSet instanceof Set)) {
     return;
   }
 
-  const blockElementMap = new Map();
-  for (const blockElement of blockElementArray) {
-    const blockId = blockElement?.getAttribute?.("data-node-id");
-    if (!blockId) {
-      continue;
-    }
-    blockElementMap.set(blockId, blockElement);
-  }
-
+  let didUnfold = false;
   const unfoldListItemElement = (element) => {
     if (element?.getAttribute?.("data-type") !== "NodeListItem") {
       return;
     }
     if (element?.getAttribute?.("fold") === "1") {
       element.removeAttribute?.("fold");
+      didUnfold = true;
     }
   };
 
@@ -126,6 +112,7 @@ function unfoldVisibleListItemAncestors(
       currentElement = currentElement.parentElement;
     }
   }
+  return didUnfold;
 }
 
 export function hideBlocksOutsideBacklinkSourceWindow(
@@ -147,38 +134,44 @@ export function hideBlocksOutsideBacklinkSourceWindow(
     return;
   }
 
-  const getBlockElementArray = () =>
-    protyleWysiwygElement.querySelectorAll("[data-node-id]");
-  let blockElementArray = getBlockElementArray();
-  const visibleBlockIds = getSourceWindowWindowBlockIds(sourceWindow);
+  let blockElementArray = protyleWysiwygElement.querySelectorAll("[data-node-id]");
+  let blockElementMap = buildBlockElementMap(blockElementArray);
   const seedVisibleBlockIdSet = collectVisibleBlockIdsWithAncestors(
-    new Set(visibleBlockIds),
-    blockElementArray,
+    new Set(windowBlockIds),
+    blockElementMap,
     protyleWysiwygElement,
   );
-  unfoldVisibleListItemAncestors(
-    seedVisibleBlockIdSet,
-    blockElementArray,
-    protyleWysiwygElement,
-  );
-  blockElementArray = getBlockElementArray();
+  // 仅在确实展开了折叠容器时才重新采集 DOM 快照，兼顾动态子块显现与零额外扫描开销
+  if (
+    unfoldVisibleListItemAncestors(
+      seedVisibleBlockIdSet,
+      blockElementMap,
+      protyleWysiwygElement,
+    )
+  ) {
+    blockElementArray = protyleWysiwygElement.querySelectorAll("[data-node-id]");
+    blockElementMap = buildBlockElementMap(blockElementArray);
+  }
   const visibleBlockIdSet = collectVisibleBlockIdsWithAncestors(
     new Set([
       ...seedVisibleBlockIdSet,
       ...collectVisibleBlockIdsFromExpandedListShells(
         sourceWindow,
-        blockElementArray,
+        blockElementMap,
       ),
     ]),
-    blockElementArray,
+    blockElementMap,
     protyleWysiwygElement,
   );
-  unfoldVisibleListItemAncestors(
-    visibleBlockIdSet,
-    blockElementArray,
-    protyleWysiwygElement,
-  );
-  blockElementArray = getBlockElementArray();
+  if (
+    unfoldVisibleListItemAncestors(
+      visibleBlockIdSet,
+      blockElementMap,
+      protyleWysiwygElement,
+    )
+  ) {
+    blockElementArray = protyleWysiwygElement.querySelectorAll("[data-node-id]");
+  }
   for (const blockElement of blockElementArray) {
     const blockId = blockElement?.getAttribute?.("data-node-id");
     if (!blockId) {

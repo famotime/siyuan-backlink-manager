@@ -1341,3 +1341,169 @@ test("renderBacklinkDocumentGroup preserves editor minHeight during rerender to 
   // 在重渲染时设置了高度占位，渲染完成后恢复为 auto
   assert.deepEqual(stylesApplied, ["320px", "auto"]);
 });
+
+test("renderBacklinkDocumentGroup constructs Protyle without { websocket: false } and wires after callback", () => {
+  const ctorCalls = [];
+  let filterAppliedCount = 0;
+  let highlightAppliedCount = 0;
+  let capturedOptions = null;
+
+  const editor = renderBacklinkDocumentGroup({
+    documentGroup: {
+      documentId: "doc-live",
+      activeBacklink: {
+        backlinkBlock: { id: "block-live", root_id: "doc-live", box: "box-1" },
+        sourceWindows: {
+          core: {
+            rootId: "doc-live",
+            anchorBlockId: "block-live",
+            focusBlockId: "block-live",
+            windowBlockIds: ["block-live"],
+          },
+        },
+      },
+    },
+    documentLiElement: {},
+    editorElement: { innerHTML: "" },
+    backlinkDocumentEditorMap: new Map(),
+    backlinkDocumentViewState: {},
+    deps: {
+      updateBacklinkDocumentLiNavigation: () => {},
+      syncBacklinkDocumentProtyleState: () => {},
+      removeEditor: () => {},
+      getBacklinkDocumentRenderState: () => ({ isFolded: false, showFullDocument: false, contextVisibilityLevel: "core" }),
+      ProtyleCtor: class FakeProtyle {
+        constructor(...args) {
+          ctorCalls.push(args);
+          capturedOptions = args[2];
+          this.protyle = {
+            contentElement: {
+              isConnected: true,
+              querySelector: () => ({}),
+              addEventListener: () => {},
+            },
+          };
+        }
+      },
+      app: { id: "app" },
+      buildBacklinkDocumentRenderOptions: () => ({
+        blockId: "block-live",
+        render: { scroll: false },
+      }),
+      applyCreatedBacklinkProtyleState: ({ protyle }) => {
+        applyCreatedBacklinkProtyleState({
+          backlinkData: {
+            backlinkBlock: { id: "block-live", root_id: "doc-live" },
+            sourceWindows: {
+              core: {
+                rootId: "doc-live",
+                anchorBlockId: "block-live",
+                focusBlockId: "block-live",
+                windowBlockIds: ["block-live"],
+              },
+            },
+          },
+          documentLiElement: {},
+          protyle,
+          contextVisibilityLevel: "core",
+          showFullDocument: false,
+          deps: makeApplyCreatedProtyleDeps([], {
+            hideBlocksOutsideBacklinkSourceWindow: () => {
+              filterAppliedCount += 1;
+            },
+            highlightElementTextByCss: () => {
+              highlightAppliedCount += 1;
+            },
+            delayedTwiceRefresh: () => {},
+          }),
+        });
+      },
+      addEditor: () => {},
+    },
+  });
+
+  // 必须使用 3 参数构造，严禁传入 { websocket: false } 导致 Protyle 跳过 getDoc 与 removeLoading 而永久转圈
+  assert.equal(ctorCalls.length, 1);
+  assert.equal(ctorCalls[0].length, 3);
+  assert.equal(typeof capturedOptions.after, "function");
+
+  // 模拟思源 getDoc -> onGet -> removeLoading 完成后触发 after 钩子
+  capturedOptions.after(editor);
+  assert.equal(filterAppliedCount, 2);
+  assert.equal(highlightAppliedCount, 2);
+});
+
+test("findScrollContainer prefers .backlinkList over overflow-visible .sy__backlink in Dock mode", () => {
+  const originalGetComputedStyle = globalThis.getComputedStyle;
+  try {
+    const syBacklinkEl = { id: "sy-backlink" };
+    const backlinkListEl = { id: "backlink-list" };
+    globalThis.getComputedStyle = (el) => {
+      if (el === syBacklinkEl) {
+        return { overflowY: "visible" };
+      }
+      if (el === backlinkListEl) {
+        return { overflowY: "auto" };
+      }
+      return { overflowY: "visible" };
+    };
+
+    const targetEl = {
+      closest(selector) {
+        if (selector.includes(".backlinkList")) {
+          return backlinkListEl;
+        }
+        if (selector.includes(".sy__backlink")) {
+          return syBacklinkEl;
+        }
+        return null;
+      },
+    };
+
+    assert.equal(findScrollContainer(targetEl), backlinkListEl);
+  } finally {
+    globalThis.getComputedStyle = originalGetComputedStyle;
+  }
+});
+
+test("batchRenderBacklinkDocumentGroups sets IntersectionObserver root to real scroll container (.backlinkList)", () => {
+  const observerConfigs = [];
+  const backlinkListEl = { id: "backlink-list" };
+
+  class MockIntersectionObserver {
+    constructor(_cb, options) {
+      observerConfigs.push(options);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  batchRenderBacklinkDocumentGroups({
+    backlinkDocumentArray: [{ id: "doc-1", content: "Doc 1" }],
+    backlinkDataArray: [{ backlinkBlock: { id: "b-1", root_id: "doc-1" } }],
+    backlinkDocumentActiveIndexMap: new Map(),
+    backlinkULElement: {
+      closest(selector) {
+        return selector.includes(".backlinkList") ? backlinkListEl : null;
+      },
+      append() {},
+    },
+    deps: {
+      groupBacklinksByDocument: () => [
+        { documentId: "doc-1", backlinks: [{ backlinkBlock: { id: "b-1", root_id: "doc-1" } }] },
+      ],
+      isArrayEmpty,
+      documentRef: {
+        createElement: () => ({ classList: { add() {} }, style: {}, setAttribute() {}, append() {} }),
+      },
+      createDocumentListItemElement: () => ({ classList: { add() {} } }),
+      renderDocumentGroup: () => {},
+      IntersectionObserverCtor: MockIntersectionObserver,
+    },
+  });
+
+  clearBacklinkCardObserver();
+  assert.equal(observerConfigs.length, 1);
+  assert.equal(observerConfigs[0].root, backlinkListEl);
+});

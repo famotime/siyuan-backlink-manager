@@ -1,4 +1,4 @@
-import { getBacklink2, getBacklinkDoc, getBatchBlockIdIndex, getBlockKramdown, getChildBlocks, sql } from "@/utils/api";
+import { getBacklink2, getBacklinkDoc, getBatchBlockIdIndex, getBlockKramdown, getChildBlocks, getDocBlocksOrders, sql } from "@/utils/api";
 import {
     generateGetBacklinkBlockArraySql,
     generateGetListItemSubMarkdownArraySql,
@@ -74,6 +74,7 @@ import {
     generateBacklinkSourceWindowBlockArraySql,
     loadOrderedBacklinkSourceWindowBlocks,
 } from "./backlink-source-window.js";
+import { getDocOrderMapByRootId } from "./backlink-source-window-ordering.js";
 import {
     buildBacklinkPanelRenderDataResult,
     buildValidBacklinkRenderNodes,
@@ -101,10 +102,15 @@ function createBacklinkFetchStageDeps(
     rootId: string,
     validBacklinkBlockNodeArray: IBacklinkBlockNode[],
 ) {
+    let sourceWindowUsedCache = false;
+    const cacheExpirationTime = SettingService.ins.SettingConfig.cacheExpirationTime;
+
     return {
-        getBatchBacklinkDoc: () => getBatchBacklinkDoc({
+        preferSourceWindowFastPath: true,
+        consumeSourceWindowCacheHit: () => sourceWindowUsedCache,
+        getBatchBacklinkDoc: (targetBacklinkNodes: IBacklinkBlockNode[] = validBacklinkBlockNodeArray) => getBatchBacklinkDoc({
             curRootId: rootId,
-            backlinkBlockNodeArray: validBacklinkBlockNodeArray,
+            backlinkBlockNodeArray: targetBacklinkNodes,
             deps: {
                 intersectionSet,
                 getBacklinkDocByApiOrCache: (currentRootId, defId, refTreeId, keyword, containChildren) =>
@@ -150,6 +156,20 @@ function createBacklinkFetchStageDeps(
                     }
                     return sql(blockSql);
                 },
+                getDocBlocksOrders,
+                getCachedDocBlocksOrders: (docRootId: string) =>
+                    CacheManager.ins.getDocBlocksOrders(docRootId),
+                onDocBlocksOrdersLoaded: (docRootId: string, orders: string[]) =>
+                    CacheManager.ins.setDocBlocksOrders(docRootId, orders, cacheExpirationTime),
+                getCachedOrderedBlocksByRootId: (docRootId: string) => {
+                    const cached = CacheManager.ins.getOrderedSourceWindowBlocks(docRootId);
+                    if (cached) {
+                        sourceWindowUsedCache = true;
+                    }
+                    return cached;
+                },
+                onOrderedBlocksBuilt: (docRootId: string, orderedBlocks: any[]) =>
+                    CacheManager.ins.setOrderedSourceWindowBlocks(docRootId, orderedBlocks, cacheExpirationTime),
                 getBlockIndexMap: getBatchBlockIdIndex,
                 getChildBlocks,
                 getBlockKramdown,
@@ -279,12 +299,25 @@ export async function getBacklinkPanelData(
     backlinkBlockQueryParams.backlinkBlocks = backlinkBlockArray;
     backlinkBlockQueryParams.backlinkBlockIds = getBlockIds(backlinkBlockArray);
 
+    const sourceRootIds = Array.from(
+        new Set(backlinkBlockArray.map((block) => block?.root_id).filter(Boolean)),
+    );
+    const docOrdersCacheTtlSeconds = SettingService.ins.SettingConfig.cacheExpirationTime;
+    // 与兄弟块 SQL 查询并行预取源文档精确块序并写入缓存，避免逐父块 getChildBlocks 风暴
+    const docOrdersPromise = getDocOrderMapByRootId(sourceRootIds, {
+        getDocBlocksOrders,
+        getCachedDocBlocksOrders: (docRootId: string) =>
+            CacheManager.ins.getDocBlocksOrders(docRootId),
+        onDocBlocksOrdersLoaded: (docRootId: string, orders: string[]) =>
+            CacheManager.ins.setDocBlocksOrders(docRootId, orders, docOrdersCacheTtlSeconds),
+    });
+
     let backlinkSiblingBlockGroupArray = await getSiblingBlockGroupArray(
         backlinkBlockQueryParams,
         {
             generateGetBacklinkSiblingBlockArraySql,
             generateGetListItemSubMarkdownArraySql,
-            getBlockKramdown,
+            docOrdersPromise,
             getChildBlocks,
             sql,
             isArrayEmpty,

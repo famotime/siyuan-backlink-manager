@@ -20,13 +20,15 @@ function formatDefBlockMap(defBlockArray = []) {
 
 export function sanitizeBacklinkRenderQueryParams(queryParams, backlinkPanelData = {}) {
   const invalidDocumentId = new Set();
-  const backlinkDocumentIds = getBlockIds(backlinkPanelData?.backlinkDocumentArray || []);
+  const backlinkDocumentIdSet = new Set(
+    getBlockIds(backlinkPanelData?.backlinkDocumentArray || []),
+  );
 
   if (!(queryParams.includeDocumentIds instanceof Set)) {
     queryParams.includeDocumentIds = new Set();
   }
   for (const documentId of queryParams.includeDocumentIds) {
-    if (!backlinkDocumentIds.includes(documentId)) {
+    if (!backlinkDocumentIdSet.has(documentId)) {
       invalidDocumentId.add(documentId);
     }
   }
@@ -35,7 +37,7 @@ export function sanitizeBacklinkRenderQueryParams(queryParams, backlinkPanelData
     queryParams.excludeDocumentIds = new Set();
   }
   for (const documentId of queryParams.excludeDocumentIds) {
-    if (!backlinkDocumentIds.includes(documentId)) {
+    if (!backlinkDocumentIdSet.has(documentId)) {
       invalidDocumentId.add(documentId);
     }
   }

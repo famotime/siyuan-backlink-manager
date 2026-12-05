@@ -61,24 +61,44 @@ export function createBacklinkPanelInitCoordinator({
     }
 
     state.previousRootId = state.rootId;
-    await loadBacklinkPanelBaseData(generation);
-    if (dataGeneration && !dataGeneration.isCurrent(generation)) {
-      return;
-    }
+    try {
+      await loadBacklinkPanelBaseData(generation);
+      if (dataGeneration && !dataGeneration.isCurrent(generation)) {
+        return;
+      }
 
-    const defaultPanelCriteria =
-      await BacklinkFilterPanelAttributeService.ins.getPanelCriteria(state.rootId);
-    if (dataGeneration && !dataGeneration.isCurrent(generation)) {
-      return;
-    }
+      const defaultPanelCriteria =
+        await BacklinkFilterPanelAttributeService.ins.getPanelCriteria(state.rootId);
+      if (dataGeneration && !dataGeneration.isCurrent(generation)) {
+        return;
+      }
 
-    if (!initStrategy.reuseExistingQueryParams) {
-      state.queryParams = defaultPanelCriteria.queryParams;
-      state.queryParams.pageNum = 1;
-    }
-    // reuseExistingQueryParams 分支：沿用现有 state.queryParams（引用未变，无需赋值）
+      if (!initStrategy.reuseExistingQueryParams) {
+        state.queryParams = defaultPanelCriteria.queryParams;
+        state.queryParams.pageNum = 1;
+      }
+      // reuseExistingQueryParams 分支：沿用现有 state.queryParams（引用未变，无需赋值）
 
-    await updateRenderData();
+      await updateRenderData();
+    } catch (error) {
+      if (dataGeneration && !dataGeneration.isCurrent(generation)) {
+        return;
+      }
+      console?.error?.("[backlink-manager] initBaseData failed:", error);
+      if (!state.backlinkFilterPanelRenderData || state.backlinkFilterPanelRenderData.rootId !== state.rootId) {
+        state.backlinkFilterPanelRenderData = {
+          rootId: state.rootId,
+          backlinkDataArray: [],
+          backlinkDocumentCount: 0,
+          backlinkBlockNodeArray: [],
+          backlinkDocumentArray: [],
+          pageNum: 0,
+          pageSize: 0,
+          totalPage: 0,
+          usedCache: false,
+        };
+      }
+    }
   }
 
   function refreshBacklinkPanelToCurrentMainDocument() {

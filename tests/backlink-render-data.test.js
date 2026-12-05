@@ -454,3 +454,36 @@ test("getBacklinkDocByApiOrCache caches API result when cacheExpirationTime > 0 
   assert.equal(cachedData[0].ttl, 300);
 });
 
+test("getBacklinkDocByApiOrCache handles null or malformed API response safely without throwing", async () => {
+  let cacheWritten = false;
+  const res = await getBacklinkDocByApiOrCache(
+    "root-a",
+    "def-a",
+    "ref-tree-a",
+    "",
+    false,
+    {
+      CacheManager: {
+        ins: {
+          getBacklinkDocApiData: () => null,
+          setBacklinkDocApiData: () => {
+            cacheWritten = true;
+          },
+        },
+      },
+      SettingService: {
+        ins: {
+          SettingConfig: {
+            cacheAfterResponseMs: -1,
+            cacheExpirationTime: 300,
+          },
+        },
+      },
+      getBacklinkDoc: async () => null,
+    },
+  );
+
+  assert.deepEqual(res, { backlinks: [], usedCache: false });
+  assert.equal(cacheWritten, false);
+});
+

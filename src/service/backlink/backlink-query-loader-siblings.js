@@ -1,5 +1,6 @@
 import {
   getSiblingOrderMapByParentId,
+  mapWithConcurrency,
   sortBlocksByParentSiblingOrder,
 } from "./backlink-source-window-ordering.js";
 
@@ -88,8 +89,10 @@ async function enrichSiblingListItemBlocks(siblingBlockArray = [], deps) {
       .filter((item) => item?.id)
       .map((item) => [item.id, item]),
   );
-  await Promise.all(
-    Array.from(listItemIdSet).map(async (listItemId) => {
+  await mapWithConcurrency(
+    Array.from(listItemIdSet),
+    10,
+    async (listItemId) => {
       const result = await getBlockKramdown(listItemId);
       const renderMarkdown = result?.kramdown || "";
       if (!renderMarkdown) {
@@ -100,8 +103,20 @@ async function enrichSiblingListItemBlocks(siblingBlockArray = [], deps) {
       if (siblingBlock) {
         siblingBlock.renderMarkdown = renderMarkdown;
       }
-    }),
+    },
   );
+}
+
+function hasCompleteSiblingOrder(siblingList = [], orderMap = null) {
+  if (!orderMap || typeof orderMap.get !== "function" || siblingList.length <= 1) {
+    return false;
+  }
+  for (const block of siblingList) {
+    if (!Number.isFinite(orderMap.get(block?.id))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function getSiblingBlockGroupArray(queryParams, deps) {
@@ -110,6 +125,8 @@ export async function getSiblingBlockGroupArray(queryParams, deps) {
     generateGetListItemSubMarkdownArraySql,
     getBlockKramdown,
     getChildBlocks,
+    docOrdersByRootId = null,
+    docOrdersPromise = null,
     sql,
     isArrayEmpty,
     isStrNotBlank,
@@ -146,14 +163,34 @@ export async function getSiblingBlockGroupArray(queryParams, deps) {
     siblingList.push(siblingBlock);
   }
 
-  // 仅对存在多个兄弟的父块查询真实子块顺序
-  const candidateParentIds = Array.from(parentSiblingMap.entries())
-    .filter(([, siblingList]) => siblingList.length > 1)
-    .map(([parentId]) => parentId);
-  const siblingOrderMapByParentId = await getSiblingOrderMapByParentId(candidateParentIds, {
-    getChildBlocks,
-  });
+  const resolvedDocOrdersByRootId = docOrdersPromise
+    ? await docOrdersPromise
+    : docOrdersByRootId;
+
+  // 优先利用已预取的文档精确块序排序，仅对无法覆盖的父块回退调用 getChildBlocks
+  const candidateParentIds = [];
+  const docSortedParentIds = new Set();
   for (const [parentId, siblingList] of parentSiblingMap.entries()) {
+    if (siblingList.length <= 1) {
+      continue;
+    }
+    const rootId = siblingList[0]?.root_id;
+    const docOrderMap = rootId ? resolvedDocOrdersByRootId?.get?.(rootId) : null;
+    if (hasCompleteSiblingOrder(siblingList, docOrderMap)) {
+      siblingList.sort((a, b) => docOrderMap.get(a.id) - docOrderMap.get(b.id));
+      docSortedParentIds.add(parentId);
+      continue;
+    }
+    candidateParentIds.push(parentId);
+  }
+
+  const siblingOrderMapByParentId = candidateParentIds.length > 0
+    ? await getSiblingOrderMapByParentId(candidateParentIds, { getChildBlocks })
+    : new Map();
+  for (const [parentId, siblingList] of parentSiblingMap.entries()) {
+    if (docSortedParentIds.has(parentId)) {
+      continue;
+    }
     sortBlocksByParentSiblingOrder(parentId, siblingList, siblingOrderMapByParentId);
   }
 

@@ -133,13 +133,14 @@ export async function getBacklinkDocByApiOrCache(
 
   const startTime = performance.now();
   const data = await getBacklinkDoc(defId, refTreeId, keyword, containChildren);
-  backlinks = data.backlinks;
+  backlinks = Array.isArray(data?.backlinks) ? data.backlinks : [];
   const executionTime = performance.now() - startTime;
 
   const cacheAfterResponseMs = SettingService.ins.SettingConfig.cacheAfterResponseMs;
   const cacheExpirationTime = SettingService.ins.SettingConfig.cacheExpirationTime;
 
   const shouldCache =
+    Array.isArray(data?.backlinks) &&
     cacheExpirationTime > 0 &&
     (cacheAfterResponseMs < 0 || executionTime > cacheAfterResponseMs);
 
@@ -148,7 +149,7 @@ export async function getBacklinkDocByApiOrCache(
       defId,
       refTreeId,
       keyword,
-      data.backlinks,
+      backlinks,
       cacheExpirationTime,
     );
   }

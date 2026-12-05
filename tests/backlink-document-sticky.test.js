@@ -34,8 +34,8 @@ test("backlink-filter-panel-page.css: 文档卡片解除 overflow 限制，支�
   );
   assert.match(
     headerMatch[1],
-    /z-index\s*:\s*10/,
-    ".list-item__document-name 必须设置 z-index: 10（高于编辑器内部悬浮块标与正文块，避免文字穿透重叠）",
+    /z-index\s*:\s*2/,
+    ".list-item__document-name 必须设置 z-index: 2（高于 .backlink-document-body 的 z-index: 1，同时低于思源全局菜单）",
   );
   assert.match(
     cssContent,
@@ -43,13 +43,13 @@ test("backlink-filter-panel-page.css: 文档卡片解除 overflow 限制，支�
     "hover 态必须保留实心表面背景色，防止思源全局半透明覆盖导致穿透",
   );
 
-  // 3. 全局顶栏 z-index 为 20，高于文档卡片头部的 z-index: 10
+  // 3. 全局顶栏 z-index 为 3，高于文档卡片头部的 z-index: 2，且低于思源全局菜单初始层级（window.siyuan.zIndex = 10）
   const panelHeaderMatch = cssContent.match(/\.backlink-panel__area \.backlink-panel__header\s*\{([^}]+)\}/);
   assert.ok(panelHeaderMatch, "必须包含 .backlink-panel__area .backlink-panel__header 规则");
   assert.match(
     panelHeaderMatch[1],
-    /z-index\s*:\s*20/,
-    "全局顶栏 z-index 应为 20",
+    /z-index\s*:\s*3/,
+    "全局顶栏 z-index 应为 3",
   );
 });
 
@@ -61,8 +61,49 @@ test("index.scss: 协同声明 .list-item__document-name 的 sticky 定位与层
   assert.ok(match, "必须包含 .list-item__document-name 规则");
   assert.match(match[1], /position\s*:\s*sticky/);
   assert.match(match[1], /top\s*:\s*0/);
-  assert.match(match[1], /z-index\s*:\s*10/);
+  assert.match(match[1], /z-index\s*:\s*2/);
   assert.match(match[1], /margin\s*:\s*0/);
+});
+
+test("层叠上下文隔离：面板内部 z-index 不得溢出遮挡思源原生菜单与弹窗", () => {
+  const cssPath = path.resolve(__dirname, "../src/components/panel/backlink-filter-panel-page.css");
+  const cssContent = fs.readFileSync(cssPath, "utf-8");
+  const scssPath = path.resolve(__dirname, "../src/index.scss");
+  const scssContent = fs.readFileSync(scssPath, "utf-8");
+  const sveltePath = path.resolve(__dirname, "../src/components/panel/backlink-filter-panel-page.svelte");
+  const svelteContent = fs.readFileSync(sveltePath, "utf-8");
+
+  // 1. .backlink-panel__area 必须建立隔离层叠上下文
+  const areaMatch = cssContent.match(/\.backlink-panel__area\s*\{([^}]+)\}/);
+  assert.ok(areaMatch, "必须包含 .backlink-panel__area 规则");
+  assert.match(
+    areaMatch[1],
+    /isolation\s*:\s*isolate/,
+    ".backlink-panel__area 必须声明 isolation: isolate",
+  );
+
+  // 2. 面板与侧栏样式内所有 z-index 必须严格小于思源 window.siyuan.zIndex 初始值 (10)
+  for (const [label, content] of [
+    ["backlink-filter-panel-page.css", cssContent],
+    ["index.scss", scssContent],
+  ]) {
+    const matches = [...content.matchAll(/z-index\s*:\s*(\d+)/g)];
+    assert.ok(matches.length > 0, `${label} 应包含内部 z-index 声明`);
+    for (const m of matches) {
+      const value = Number(m[1]);
+      assert.ok(
+        value < 10,
+        `${label} 中的 z-index: ${value} 不得达到或超过思源菜单起始层级 10`,
+      );
+    }
+  }
+
+  // 3. 全局固定定位的反馈条与弹窗不得被包裹在 .backlink-panel__area 内
+  const areaEndIdx = svelteContent.lastIndexOf("</div>");
+  assert.ok(areaEndIdx > 0, "必须存在 .backlink-panel__area 闭合标签");
+  const afterAreaContent = svelteContent.slice(areaEndIdx);
+  assert.match(afterAreaContent, /<BacklinkUndoSnackbar\b/);
+  assert.match(afterAreaContent, /<BacklinkCascadeConfirmDialog\b/);
 });
 
 test("backlink-panel-dock-container: 侧栏采用顶栏固定、列表独立滚动的 Flex 标准布局", () => {

@@ -1,6 +1,11 @@
 /* Token 定义已迁移至 src/styles/tokens.scss（由 index.scss 引入），
    本文件只消费 --bl-* 与兼容层 --backlink-* 变量。 */
 
+/* 将反链面板内部层叠上下文隔离在自身容器内，防止内部吸顶与顶栏层级外溢遮挡思源全局菜单与弹窗 */
+.backlink-panel__area {
+    isolation: isolate;
+}
+
 /* ==========================================================================
    显式线框图标防护层（强制 fill: none !important 防御思源全局 fill 污染）
    ========================================================================== */
@@ -263,7 +268,7 @@
     transition: var(--backlink-transition);
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 2;
     margin: 0;
     box-sizing: border-box;
 }
@@ -767,7 +772,7 @@
     top: 0;
     text-align: center;
     padding: 0;
-    z-index: 20;
+    z-index: 3;
     background-color: var(--b3-theme-surface);
     border-radius: 10px;
     border: 1px solid var(--b3-border-color);
@@ -777,7 +782,7 @@
 
 .backlink-panel__area .backlink-results-panel__header {
     top: 0;
-    z-index: 20;
+    z-index: 3;
 }
 
 .backlink-panel__area .backlink-item-fadeout {
@@ -826,7 +831,7 @@
     flex-shrink: 0;
     position: relative;
     top: auto;
-    z-index: 20;
+    z-index: 3;
     margin-bottom: 8px;
 }
 

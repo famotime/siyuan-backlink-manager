@@ -264,32 +264,33 @@
         collapseAllBacklinkDocument={controller.collapseAllBacklinkDocument}
         collapseAllBacklinkListItemNode={controller.collapseAllBacklinkListItemNode}
     />
-
-    <BacklinkUndoSnackbar
-        bind:visible={snackbarVisible}
-        message={snackbarMessage}
-        on:undo={async () => {
-            const res = await timeCapsuleUndoManager.undoLatest();
-            if (res.success) {
-                showMessage("已撤销素材吸收，原块已恢复");
-                controller.refreshBacklinkPanelToCurrentMainDocument();
-            } else if (res.isDirty) {
-                showMessage("目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
-            } else {
-                showMessage(res.errorMessage || "撤销失败");
-            }
-        }}
-    />
-
-    <BacklinkCascadeConfirmDialog
-        bind:visible={cascadeDialogVisible}
-        headingTitle={cascadeHeadingTitle}
-        childrenCount={cascadeChildrenCount}
-        on:confirmCascade={() => {
-            cascadeDialogCallbacks.onConfirmCascade?.();
-        }}
-        on:extractTitleOnly={() => {
-            cascadeDialogCallbacks.onExtractTitleOnly?.();
-        }}
-    />
 </div>
+
+<!-- 全局固定定位反馈条与确认弹窗放在隔离容器之外，避免被 .backlink-panel__area 的 isolation: isolate 截断层叠上下文 -->
+<BacklinkUndoSnackbar
+    bind:visible={snackbarVisible}
+    message={snackbarMessage}
+    on:undo={async () => {
+        const res = await timeCapsuleUndoManager.undoLatest();
+        if (res.success) {
+            showMessage("已撤销素材吸收，原块已恢复");
+            controller.refreshBacklinkPanelToCurrentMainDocument();
+        } else if (res.isDirty) {
+            showMessage("目标块已被二次编辑，为防止丢失内容已阻断自动撤销");
+        } else {
+            showMessage(res.errorMessage || "撤销失败");
+        }
+    }}
+/>
+
+<BacklinkCascadeConfirmDialog
+    bind:visible={cascadeDialogVisible}
+    headingTitle={cascadeHeadingTitle}
+    childrenCount={cascadeChildrenCount}
+    on:confirmCascade={() => {
+        cascadeDialogCallbacks.onConfirmCascade?.();
+    }}
+    on:extractTitleOnly={() => {
+        cascadeDialogCallbacks.onExtractTitleOnly?.();
+    }}
+/>
